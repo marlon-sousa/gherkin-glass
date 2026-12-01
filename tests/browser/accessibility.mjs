@@ -21,7 +21,7 @@ import { join, relative, resolve, sep } from "node:path";
 import assert from "node:assert/strict";
 import { partProblems } from "./part_contrast.mjs";
 import { reflowProblems } from "./reflow.mjs";
-import { axeSource, chromium, ghg, openPage, pageAddress, serve, sitePages, stop, violations } from "./support.mjs";
+import { axeSource, chromium, focusPageTop, ghg, openPage, pageAddress, removePageTop, serve, sitePages, stop, violations } from "./support.mjs";
 
 const fixtures = resolve("tests/fixtures");
 
@@ -184,14 +184,7 @@ async function keyboardProblems(page) {
       return name;
     });
   });
-  // A shell opened at an address puts the focus on its h1, so Tab starts from an element put before everything else, which Tab never reaches.
-  await page.evaluate(() => {
-    const start = document.createElement("span");
-    start.id = "ghg_check_start";
-    start.tabIndex = -1;
-    document.body.prepend(start);
-    start.focus();
-  });
+  await focusPageTop(page);
   const reached = [];
   for (let presses = 0; presses <= expected.length; presses += 1) {
     await page.keyboard.press("Tab");
@@ -199,7 +192,7 @@ async function keyboardProblems(page) {
     if (focused === "nothing") break;
     reached.push(focused);
   }
-  await page.evaluate(() => document.getElementById("ghg_check_start")?.remove());
+  await removePageTop(page);
   if (JSON.stringify(reached) === JSON.stringify(expected)) return [];
   return [
     `keyboard: Tab reached ${JSON.stringify(reached)}, where the page shows ${JSON.stringify(expected)}`,
@@ -275,19 +268,27 @@ const treeBuilt = (page) =>
     );
   });
 
-// Down from the tree's Tab stop moves the focus to the next item, and Up back,
-// as rule 91 describes. Returns null for a page whose tree is not shown.
+// Right on the tree's Tab stop expands it when it is collapsed, as the root
+// starts; then Down moves the focus to the next item and Up back, as rules 90
+// and 91 describe, and Left collapses what Right expanded. Returns null for a
+// page whose tree is not shown.
 async function treeProblems(page) {
   const stop = page.locator('nav.ghg-tree [role="treeitem"][tabindex="0"]');
   if ((await stop.count()) === 0 || !(await stop.isVisible())) return null;
   const focusedText = () => page.evaluate(() => document.activeElement?.textContent ?? "");
   await stop.focus();
+  const collapsed = (await stop.getAttribute("aria-expanded")) === "false";
+  if (collapsed) {
+    await page.keyboard.press("ArrowRight");
+    if ((await stop.getAttribute("aria-expanded")) !== "true") return ["keyboard: Right does not expand the folder tree's collapsed Tab stop"];
+  }
   const start = await focusedText();
   await page.keyboard.press("ArrowDown");
   const down = await focusedText();
   await page.keyboard.press("ArrowUp");
   const up = await focusedText();
   const last = (await page.locator('nav.ghg-tree [role="treeitem"]:visible').count()) === 1;
+  if (collapsed) await page.keyboard.press("ArrowLeft");
   if ((!last && down === start) || up !== start) {
     return [`keyboard: the folder tree went from ${JSON.stringify(start)} to ${JSON.stringify(down)} with Down, then ${JSON.stringify(up)} with Up`];
   }

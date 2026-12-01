@@ -154,3 +154,21 @@ export async function openPage(page, address) {
     throw new Error(`${address} was never drawn: ${error.message.split("\n")[0]}`);
   }
 }
+
+// Puts the focus on an element before everything else on the page, which Tab
+// never reaches, so that the next Tab starts from the top of the page, since a
+// shell puts the focus on the page's h1.
+export async function focusPageTop(page) {
+  await page.evaluate(() => {
+    const start = document.createElement("span");
+    start.id = "ghg_check_start";
+    start.tabIndex = -1;
+    document.body.prepend(start);
+    start.focus();
+  });
+}
+
+// Removes the element of focusPageTop.
+export async function removePageTop(page) {
+  await page.evaluate(() => document.getElementById("ghg_check_start")?.remove());
+}

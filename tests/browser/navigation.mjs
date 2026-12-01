@@ -19,7 +19,7 @@
 
 import assert from "node:assert/strict";
 
-import { axeSource, chromium, serveBuilt, violations } from "./support.mjs";
+import { axeSource, chromium, focusPageTop, removePageTop, serveBuilt, violations } from "./support.mjs";
 
 // Longer than the 150 milliseconds the script waits before it moves the focus.
 const SETTLED = 400;
@@ -83,15 +83,10 @@ try {
       lang: "en",
     });
     await check("a feature's page");
-    // From the top of the page, from an element put before everything else, the first Tab reaches the skip link.
-    await page.evaluate(() => {
-      const start = document.createElement("span");
-      start.tabIndex = -1;
-      document.body.prepend(start);
-      start.focus();
-    });
+    // From the top of the page, the first Tab reaches the skip link.
+    await focusPageTop(page);
     await page.keyboard.press("Tab");
-    await page.evaluate(() => document.body.firstElementChild?.remove());
+    await removePageTop(page);
     const first = await page.evaluate(() => document.activeElement?.textContent);
     if (first !== "Skip to content") problems.push(`${scheme}: the first Tab reaches ${JSON.stringify(first)}, not the skip link`);
 
