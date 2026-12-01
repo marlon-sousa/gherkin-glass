@@ -21,12 +21,13 @@ export class FakeCanvas implements Canvas {
     this.done.push("focus main");
   }
 
-  holdFocus(): boolean {
-    if (this.focusInMain) {
-      this.held = true;
-      this.done.push("hold focus");
-    }
+  readerInMain(): boolean {
     return this.focusInMain;
+  }
+
+  holdFocus(): void {
+    this.held = true;
+    this.done.push("hold focus");
   }
 
   releaseFocus(): void {

@@ -8,7 +8,7 @@ import type { Timer } from "../ports/timer.ts";
 /** The wait between a page reached from another being drawn and the focus moving: a screen reader can lose its place when the focus moves as soon as the page is drawn. */
 export const SETTLE_MILLISECONDS = 150;
 
-/** About one frame of the screen: long enough for a screen reader to move its own cursor where the focus went. */
+/** About one frame of the screen: long enough for NVDA 2026.3.1 in Chrome 158 to move its own cursor where the focus went. */
 export const FRAME_MILLISECONDS = 20;
 
 /** Fetches what the page `page` names needs, and resolves with what draws it in the canvas's `main` and returns its frame; rejects when the site's data it needs cannot be fetched or read. */
@@ -37,6 +37,26 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
   let reveal: (id: string) => void = () => {};
   let drawing = 0;
   let hash = address.hash();
+  /** What waits on the timer for the page drawn last. */
+  let pending: (() => void) | null = null;
+
+  const later = (milliseconds: number, handler: () => void): void => {
+    pending = handler;
+    timer.after(milliseconds, () => {
+      pending = null;
+      handler();
+    });
+  };
+
+  /** Runs at once what waits for the page drawn last, and what that in turn waits for. */
+  const finish = (): void => {
+    while (pending !== null) {
+      const handler = pending;
+      pending = null;
+      timer.cancel();
+      handler();
+    }
+  };
 
   /** Moves the focus to `id`, or to the page's `h1` when the page has no such element and the reader came from another page. */
   const focus = (id: string | null, toHeading: boolean): void => {
@@ -54,9 +74,9 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
   const draw = async (page: PageName, anchor: string | null, reached: boolean): Promise<void> => {
     drawing += 1;
     const mine = drawing;
+    pending = null;
     timer.cancel();
-    // A reader in the `main`, which drawing replaces, waits on an element outside it that a screen reader reads as silence.
-    if (reached) {
+    if (reached && canvas.readerInMain()) {
       canvas.holdFocus();
     }
     canvas.setBusy(true);
@@ -84,13 +104,13 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
     canvas.setLanguage(frame.lang);
     reveal = parts.behave(page);
     canvas.setBusy(false);
-    // The breadcrumb and the tree, which may hold the link followed, are drawn again only once the focus has left it.
+    // NVDA 2026.3.1 in Chrome 158 announces the document when the element with the focus disappears, and the breadcrumb and the tree may hold the link followed.
     const surround = (): void => {
       canvas.setFrame(frame);
       parts.afterFocus(page);
-      // What held the focus goes last, once a screen reader has surely left it, since it goes back to the top of the page when the element its cursor is on disappears.
+      // NVDA 2026.3.1 in Chrome 158 goes back to the top of the page when the element its cursor is on disappears, a moment after the focus has left it.
       if (reached) {
-        timer.after(SETTLE_MILLISECONDS, () => canvas.releaseFocus());
+        later(SETTLE_MILLISECONDS, () => canvas.releaseFocus());
       }
     };
     const settle = (): void => {
@@ -99,9 +119,8 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
       if (reached) {
         canvas.announce(frame.title);
       }
-      // A frame later, once a screen reader has moved its own cursor to where the focus went.
       if (reached) {
-        timer.after(FRAME_MILLISECONDS, surround);
+        later(FRAME_MILLISECONDS, surround);
       } else {
         surround();
       }
@@ -110,7 +129,7 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
     if (!reached) {
       settle();
     } else {
-      timer.after(SETTLE_MILLISECONDS, settle);
+      later(SETTLE_MILLISECONDS, settle);
     }
   };
 
@@ -124,7 +143,7 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
       return;
     }
     if (shown === targetAddress(target.page)) {
-      timer.cancel();
+      finish();
       focus(target.anchor, true);
       return;
     }

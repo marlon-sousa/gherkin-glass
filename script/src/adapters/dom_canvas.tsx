@@ -28,11 +28,12 @@ export class DomCanvas implements Canvas {
     this.frontPage = main.childElementCount === 0 ? null : { nodes: [...main.childNodes].map((node) => node.cloneNode(true)), title: this.document.title };
     const form = this.document.querySelector<HTMLElement>("form.ghg-search");
     this.searchBox = form?.parentNode ? { form, parent: form.parentNode, before: form.nextSibling } : null;
-    // A screen reader in browse mode follows a link without moving the focus to it, so the link followed, not the focus, says where the reader was.
+    // NVDA 2026.3.1 in browse mode, in Chrome 158, follows a link without moving the focus to it.
     this.document.addEventListener(
       "click",
       (event) => {
-        this.followed = event.target instanceof this.document.defaultView!.Element ? event.target.closest("a[href]") : null;
+        const view = this.document.defaultView;
+        this.followed = view !== null && event.target instanceof view.Element ? event.target.closest("a[href]") : null;
       },
       true,
     );
@@ -56,27 +57,21 @@ export class DomCanvas implements Canvas {
     this.main.focus({ preventScroll: true });
   }
 
-  /**
-   * Not the `main` itself, which a screen reader reads whole when it gets the focus, and not nothing, since the browser then puts the focus on the
-   * document, which a screen reader announces. The reader was in the `main` when the focus is there, as on the `h1` the last page drawn gave it,
-   * or when the link they followed is: a screen reader in browse mode follows a link without moving the focus to it.
-   */
-  holdFocus(): boolean {
+  readerInMain(): boolean {
     const followed = this.followed;
     this.followed = null;
-    if (!this.main.contains(this.document.activeElement) && !this.main.contains(followed)) {
-      return false;
-    }
+    return this.main.contains(this.document.activeElement) || this.main.contains(followed);
+  }
+
+  holdFocus(): void {
     this.releaseFocus();
-    // Spaces that do not collapse, which a screen reader reads as silence; an empty element it reads as "blank".
-    const [hold] = drawn(this.document, <span class="ghg-focus-hold" tabindex="-1">{"   "}</span>);
+    // Spaces that do not collapse, which NVDA 2026.3.1 in Chrome 158 reads as silence.
+    const [hold] = drawn(this.document, <span class="ghg-focus-hold" tabindex="-1">{"\u00a0".repeat(3)}</span>);
     this.hold = hold as HTMLElement;
     this.main.before(this.hold);
     this.hold.focus({ preventScroll: true });
-    return true;
   }
 
-  /** A screen reader would otherwise find the element where the reader left it, when reading the page. */
   releaseFocus(): void {
     this.hold?.remove();
     this.hold = null;
@@ -123,7 +118,7 @@ export class DomCanvas implements Canvas {
     const heading = this.main.querySelector<HTMLElement>("h1");
     if (heading !== null) {
       takeFocus(heading);
-      // Only when it moves the window: a screen reader may move its own cursor to the top of the page when the page scrolls.
+      // NVDA 2026.3.1 in Chrome 158 may move its own cursor to the top of the page when the window scrolls.
       if (this.document.defaultView !== null && this.document.defaultView.scrollY !== 0) {
         this.document.defaultView.scrollTo(0, 0);
       }

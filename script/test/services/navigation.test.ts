@@ -154,6 +154,38 @@ test("a page reached from another that cannot be loaded moves the focus to the m
   assert.deepEqual(shell.canvas.done, ["busy true", "failure This page could not be loaded.", "busy false", "focus main"]);
 });
 
+// Rules 240 and 243: a reader in the main who reaches a page that cannot be loaded leaves the silent element for the main.
+test("a page reached from the main that cannot be loaded moves the focus to the main and removes the silent element", async () => {
+  const shell = await open("", [], (page) => page.kind === "feature");
+  shell.canvas.done.length = 0;
+  shell.canvas.focusInMain = true;
+  shell.address.go("#billing/refunds");
+  await settled();
+  assert.deepEqual(shell.canvas.done, ["hold focus", "busy true", "failure This page could not be loaded.", "busy false", "focus main", "release focus"]);
+});
+
+// Rule 240: an anchor of the page just drawn, followed before the focus has moved to it, first finishes what the page waited for.
+test("an anchor of the page shown, followed while it waits, finishes the page, then focuses the anchor", async () => {
+  const shell = await open("", ["background"]);
+  shell.canvas.focusInMain = true;
+  shell.address.go("#billing/refunds");
+  await settled();
+  shell.canvas.done.length = 0;
+  shell.address.go("#billing/refunds#background");
+  await settled();
+  assert.deepEqual(shell.canvas.done, [
+    "focus h1",
+    "title Title of feature",
+    "announce Title of feature",
+    "frame of Title of feature",
+    "tree feature",
+    "release focus",
+    "focus background",
+  ]);
+  shell.timer.pass();
+  assert.equal(shell.canvas.done.at(-1), "focus background");
+});
+
 // Rule 240: of two pages asked for in turn, only the last is drawn, even when the first one's data comes last.
 test("a page left before its data came is not drawn", async () => {
   let release: () => void = () => {};

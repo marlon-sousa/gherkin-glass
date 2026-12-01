@@ -198,7 +198,7 @@ function treeEntries(items: readonly TreeItem[], drawing: Drawing, lang?: string
           {group !== null && <span class="ghg-marker" aria-hidden="true" />}
           {wordsOf(item, itemLang)}
         </a>
-        {/* The group has no name, as in the WAI-ARIA example: the item owns it, so a name would be read into the item's, which a browser takes from its content. */}
+        {/* Chrome 158 reads the name of a group an item owns into the item's own name. */}
         {group !== null && (
           <ul role="group" id={group} hidden={!open}>
             {treeEntries(inner, drawing, itemLang)}

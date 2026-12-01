@@ -1,4 +1,4 @@
-// Service: what the page a shell has just drawn does, its search box filled and its results listed, its blocks' buttons and its keywords' notes. Its item is marked in the folder tree once the focus has moved, by src/services/navigation.ts.
+// Service: what the page a shell has just drawn does, its search box filled and its results listed, its blocks' buttons and its keywords' notes.
 
 import { type PageName, targetAddress } from "../policies/address.ts";
 import type { Documents } from "../ports/documents.ts";

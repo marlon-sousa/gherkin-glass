@@ -7,11 +7,12 @@ export interface Canvas {
   setBusy(busy: boolean): void;
   /** Moves the focus to the `main`, as when a page could not be drawn. */
   focusMain(): void;
-  /** When the reader was in the `main`, which drawing a page replaces, moves the focus to an element just before it that a screen reader reads as silence, so that it says nothing and keeps its place; returns whether it did. */
-  holdFocus(): boolean;
-  /** Removes the element of `holdFocus`, if it is there, once the focus has left it. */
+  /** Whether the focus, or the link the reader last followed, is in the `main`, which drawing a page replaces; asked once for each page drawn. */
+  readerInMain(): boolean;
+  /** Moves the focus to an element just before the `main`, never seen, that a screen reader says nothing of. */
+  holdFocus(): void;
+  /** Removes the element of `holdFocus`, if it is there. */
   releaseFocus(): void;
-  /** Sets the document's language to the page's. */
   setLanguage(lang: string): void;
   /** Draws the breadcrumb of the page's frame. */
   setFrame(frame: PageFrame): void;

@@ -31,32 +31,37 @@ test("the main is marked busy while drawn, and words are said in the live region
   assert.equal(window.document.querySelector("#ghg_announcement")!.textContent, "Tags, Site");
 });
 
-// Rule 240: a reader in the main, by the focus or by the link followed, waits on a silent element just before it; one outside it stays where it is.
-test("the focus is held on a silent element before the main only when the reader was in the main", () => {
+// Rule 240: the reader is in the main by the focus or by the link followed, asked once for each page drawn.
+test("the reader is in the main when the focus is there, or when the link they followed is", () => {
   const { window, canvas } = shell();
   const main = window.document.querySelector("main")!;
   main.innerHTML = '<h1 tabindex="-1">Old page</h1><a href="#billing/">billing</a>';
   const skip = window.document.querySelector("a.ghg-skip") as unknown as HTMLElement;
   skip.focus();
-  assert.equal(canvas.holdFocus(), false);
-  assert.equal(window.document.activeElement, skip as unknown as Element);
-
+  assert.equal(canvas.readerInMain(), false);
   // The focus in the main, as on the h1 the last page drawn gave it.
   (main.querySelector("h1") as unknown as HTMLElement).focus();
-  assert.equal(canvas.holdFocus(), true);
+  assert.equal(canvas.readerInMain(), true);
+  // A link of the main followed in browse mode, while the focus is outside it, counts once.
+  skip.focus();
+  main.querySelector("a")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  assert.equal(canvas.readerInMain(), true);
+  assert.equal(canvas.readerInMain(), false);
+});
+
+// Rule 240: the focus waits on a silent element just before the main, only one at a time, removed once released.
+test("the focus is held on one element of spaces that do not collapse, just before the main", () => {
+  const { window, canvas } = shell();
+  const main = window.document.querySelector("main")!;
+  canvas.holdFocus();
+  canvas.holdFocus();
   const hold = window.document.querySelector(".ghg-focus-hold")!;
   assert.equal(window.document.activeElement, hold);
   assert.equal(hold.nextElementSibling, main);
-  assert.equal(hold.textContent, "   ");
+  assert.equal(hold.textContent, "\u00a0".repeat(3));
   assert.equal(window.document.querySelectorAll(".ghg-focus-hold").length, 1);
   canvas.releaseFocus();
   assert.equal(window.document.querySelector(".ghg-focus-hold"), null);
-
-  // A link of the main followed in browse mode, while the focus is outside it.
-  skip.focus();
-  main.querySelector("a")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-  assert.equal(canvas.holdFocus(), true);
-  canvas.releaseFocus();
 });
 
 // Rule 42: the page's language is the document's.
