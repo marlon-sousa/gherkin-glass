@@ -68,6 +68,8 @@ test("the current page is marked, and it and the items it is inside are expanded
   const owned = item(window, "billing").getAttribute("aria-owns")!;
   assert.equal(window.document.getElementById(owned)!.getAttribute("role"), "group");
   assert.match(owned, /_/);
+  // An owned group with a name would be read twice, as its item's name and its own.
+  assert.equal(window.document.getElementById(owned)!.hasAttribute("aria-label"), false);
 });
 
 test("the tree is one Tab stop, on the current page's item", () => {

@@ -197,8 +197,9 @@ function treeEntries(items: readonly TreeItem[], drawing: Drawing, lang?: string
           {group !== null && <span class="ghg-marker" aria-hidden="true" />}
           {wordsOf(item, itemLang)}
         </a>
+        {/* The group has no name, as in the WAI-ARIA example: the item owns it, so a name would be read into the item's, which a browser takes from its content. */}
         {group !== null && (
-          <ul role="group" id={group} aria-label={textOf(item)} hidden={!open}>
+          <ul role="group" id={group} hidden={!open}>
             {treeEntries(inner, drawing, itemLang)}
           </ul>
         )}
@@ -213,9 +214,4 @@ function wordsOf(item: TreeItem, lang: string | undefined): Child {
     return item.text;
   }
   return item.text.map((run, place) => (place % 2 === 0 ? run : <bdi lang={lang ?? null}>{run}</bdi>));
-}
-
-/** The item's words as plain text, for a name that holds no markup. */
-function textOf(item: TreeItem): string {
-  return typeof item.text === "string" ? item.text : item.text.join("");
 }
