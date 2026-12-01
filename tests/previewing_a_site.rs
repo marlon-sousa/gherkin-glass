@@ -15,7 +15,6 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::thread::{JoinHandle, sleep, spawn};
 use std::time::{Duration, Instant};
 
-use rstest::rstest;
 use serde_json::Value;
 
 fn fixture(name: &str) -> PathBuf {
@@ -404,7 +403,7 @@ fn versions_added_are_served_with_their_versions_page() {
 // Stopping: rules 199 to 202; the controller's tests check 200 and 201.
 
 #[cfg(unix)]
-#[rstest]
+#[rstest::rstest]
 fn a_signal_stops_it_gracefully_once_it_answered(
     #[values("INT", "TERM", "HUP")] signal: &str,
     #[values(&["--no-build", "--output", "site"][..], &[][..], &["--watch"][..])] mode: &[&str],
@@ -479,7 +478,7 @@ fn a_stop_waits_for_the_requests_being_answered() {
 }
 
 #[cfg(unix)]
-#[rstest]
+#[rstest::rstest]
 fn another_signal_while_it_waits_ends_it_at_once_with_130(
     #[values("INT", "TERM", "HUP")] signal: &str,
 ) {

@@ -32,6 +32,15 @@ async function serve(port) {
   return { server, address };
 }
 
+// Stops `server` and waits for it to exit, since Windows 11 keeps its working folder until then.
+async function stop(server) {
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((done) => server.once("exit", done));
+    server.kill();
+    await exited;
+  }
+}
+
 let { server, address } = await serve(0);
 
 const browser = await chromium.launch();
@@ -114,8 +123,7 @@ try {
 
   // While ghg serve does not answer, the script keeps asking.
   const port = new URL(address).port;
-  server.kill();
-  await new Promise((done) => server.once("exit", done));
+  await stop(server);
   await page.waitForTimeout(2500);
   ({ server, address } = await serve(port));
   build = 1;
@@ -124,6 +132,6 @@ try {
   console.log("The reload keeps the reader's heading, in every case.");
 } finally {
   await browser.close();
-  server.kill();
+  await stop(server);
   rmSync(folder, { recursive: true, force: true });
 }

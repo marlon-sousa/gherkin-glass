@@ -8,14 +8,19 @@
 )]
 
 use std::collections::BTreeSet;
+#[cfg(unix)]
 use std::env::{join_paths, split_paths, var_os};
-use std::fs::{copy, create_dir_all, read_dir, read_to_string, remove_dir_all, write};
+#[cfg(unix)]
+use std::fs::{copy, write};
+use std::fs::{create_dir_all, read_dir, read_to_string, remove_dir_all};
+#[cfg(unix)]
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::Command;
+#[cfg(unix)]
+use std::process::{Output, Stdio};
 
 use gherkin::{Feature, GherkinEnv, Scenario, Step};
-use rstest::rstest;
 use serde_json::Value;
 
 #[path = "support/site_files.rs"]
@@ -372,6 +377,7 @@ fn text(bytes: &[u8]) -> String {
 
 /// `git` with `arguments`, run in `folder`, with no configuration but the
 /// identity a commit needs.
+#[cfg(unix)]
 fn git(folder: &Path, arguments: &[&str]) -> Output {
     Command::new("git")
         .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
@@ -387,6 +393,7 @@ fn git(folder: &Path, arguments: &[&str]) -> Output {
         .expect("git runs")
 }
 
+#[cfg(unix)]
 fn git_ok(folder: &Path, arguments: &[&str]) -> String {
     let output = git(folder, arguments);
     assert!(
@@ -398,6 +405,7 @@ fn git_ok(folder: &Path, arguments: &[&str]) -> String {
 }
 
 /// `project-site/publish.sh` with `arguments`, run in the checkout `folder`.
+#[cfg(unix)]
 fn publish(folder: &Path, arguments: &[&str]) -> Output {
     Command::new(repository().join("project-site/publish.sh"))
         .args(arguments)
@@ -412,6 +420,7 @@ fn publish(folder: &Path, arguments: &[&str]) -> Output {
         .expect("the script runs")
 }
 
+#[cfg(unix)]
 fn publish_ok(folder: &Path, arguments: &[&str]) {
     let output = publish(folder, arguments);
     assert!(
@@ -422,6 +431,7 @@ fn publish_ok(folder: &Path, arguments: &[&str]) {
 }
 
 /// A checkout of `remote`, as a release's run starts with.
+#[cfg(unix)]
 fn checkout(remote: &Path, folder: &Path) {
     git_ok(
         folder.parent().unwrap(),
@@ -435,6 +445,7 @@ fn checkout(remote: &Path, folder: &Path) {
 }
 
 /// The files of gh-pages on `remote`, each with its blob.
+#[cfg(unix)]
 fn published(remote: &Path) -> Vec<String> {
     git_ok(remote, &["ls-tree", "-r", "gh-pages"])
         .lines()
@@ -442,10 +453,12 @@ fn published(remote: &Path) -> Vec<String> {
         .collect()
 }
 
+#[cfg(unix)]
 fn path(folder: &Path) -> &str {
     folder.to_str().unwrap()
 }
 
+#[cfg(unix)]
 fn commits(remote: &Path) -> usize {
     git_ok(remote, &["rev-list", "--count", "gh-pages"])
         .trim()
@@ -673,6 +686,7 @@ fn a_release_onto_a_site_of_gherkin_glass_1_adds_its_versions_again() {
 
 /// `project-site/publish.sh rebuild <pages> <front page>`, run in the checkout `folder` with
 /// ghg on the path and `versions` on standard input.
+#[cfg(unix)]
 fn rebuild(folder: &Path, pages: &Path, front_page: &Path, versions: &str) -> Output {
     let ghg = Path::new(env!("CARGO_BIN_EXE_ghg")).parent().unwrap();
     let mut search = vec![ghg.to_path_buf()];
@@ -773,6 +787,7 @@ fn a_version_of_gherkin_glass_1_is_built_again_from_its_own_tag() {
 
 /// `ghg version add` of the site's input as `version`, into `site`, a
 /// checkout of gh-pages, keeping `.nojekyll` and `.git` as the release does.
+#[cfg(unix)]
 fn build_site(input: &Path, site: &Path, version: &str) {
     let output = Command::new(env!("CARGO_BIN_EXE_ghg"))
         .args(["version", "add", version])
@@ -921,7 +936,7 @@ fn the_front_page_keeps_the_site_s_parts_and_leaves_out_github_s() {
 
 /// Rule 193: a mark out of place stops the script, naming its line, and nothing is written.
 #[cfg(unix)]
-#[rstest]
+#[rstest::rstest]
 #[case::nested(
     "nested",
     "<!-- site-only\n<!-- github-only -->\n",
@@ -967,6 +982,7 @@ fn a_mark_out_of_place_stops_the_front_page(
 }
 
 /// `project-site/front-page.sh`, writing the front page made from `readme` into `front_page`.
+#[cfg(unix)]
 fn front_page_of(readme: &Path, front_page: &Path) -> Output {
     Command::new(repository().join("project-site/front-page.sh"))
         .arg(readme)
