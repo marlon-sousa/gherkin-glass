@@ -1,6 +1,8 @@
 mod fakes;
 mod removing;
 
+use std::path::PathBuf;
+
 use rstest::rstest;
 
 use super::*;
@@ -105,7 +107,13 @@ fn a_file_that_cannot_be_written_is_reported_with_its_path() {
     };
     assert_eq!(
         error.to_string(),
-        "site/data/site.json: cannot be written: disk full"
+        format!(
+            "{}: cannot be written: disk full",
+            ["site", "data", "site.json"]
+                .iter()
+                .collect::<PathBuf>()
+                .display()
+        )
     );
 }
 

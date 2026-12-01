@@ -82,5 +82,11 @@ fn what_cannot_be_removed_is_reported_with_its_path() {
     let Err(BuildError::Output(error)) = remove(&site_writer, version("v1")) else {
         panic!("removed");
     };
-    assert_eq!(error.to_string(), "site/v1: cannot be written: disk full");
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "{}: cannot be written: disk full",
+            ["site", "v1"].iter().collect::<PathBuf>().display()
+        )
+    );
 }

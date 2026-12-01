@@ -1,7 +1,7 @@
 //! Error: what stops a command writing its output folder, or removing from it, said of the output folder or of the folder of a version or a preview.
 
 use std::fmt::{Display, Formatter, Result as FmtResult};
-use std::path::{MAIN_SEPARATOR, PathBuf};
+use std::path::PathBuf;
 
 use i18n_embed_fl::fl;
 use thiserror::Error;
@@ -10,7 +10,7 @@ use super::LocatedError;
 use crate::entities::{BuildTarget, FilePath};
 use crate::policies::CATALOGUE;
 
-/// Its display is the folder, joined with `/` on every system, then what is wrong.
+/// Its display is the folder, joined with the system's separator, then what is wrong.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub(crate) struct OutputError {
     /// The output folder, as the settings give it.
@@ -72,36 +72,43 @@ impl OutputError {
     /// The error as its line of the report, said of the output folder, or of the folder or file
     /// in it that it concerns.
     pub(crate) fn problem(&self) -> LocatedError {
-        let output = self.output.to_string_lossy();
         let target = (self.target.folder(), &self.target);
         let (path, message) = match (target, &self.kind) {
             ((Some(folder), BuildTarget::Version(name)), OutputErrorKind::AlreadyBuilt) => (
-                format!("{output}/{folder}"),
+                self.inside(&folder),
                 fl!(CATALOGUE, "version-already-built", name = name.as_str()),
             ),
             ((Some(folder), BuildTarget::Preview(_)), OutputErrorKind::OtherCapitals) => (
-                format!("{output}/{folder}"),
+                self.inside(&folder),
                 fl!(CATALOGUE, "preview-other-capitals"),
             ),
             ((Some(folder), _), OutputErrorKind::OtherCapitals) => {
-                (format!("{output}/{folder}"), self.kind.to_string())
+                (self.inside(&folder), self.kind.to_string())
             }
             (
                 _,
                 OutputErrorKind::NotSafe { found }
                 | OutputErrorKind::KeptClash { found, .. }
                 | OutputErrorKind::MissingVersion { name: found },
-            ) => (format!("{output}/{found}"), self.kind.to_string()),
+            ) => (self.inside(found), self.kind.to_string()),
             (_, OutputErrorKind::FileNotWritten { file, .. }) => {
-                (file_in(&output, file), self.kind.to_string())
+                (self.inside(file), self.kind.to_string())
             }
-            (_, kind) => (output.into_owned(), kind.to_string()),
+            (_, kind) => (self.output.to_string_lossy().into_owned(), kind.to_string()),
         };
         LocatedError {
             path,
             line: None,
             message,
         }
+    }
+
+    /// `path`, `/`-joined below the output folder, after the output folder as it was given,
+    /// joined with the system's separator.
+    fn inside(&self, path: &str) -> String {
+        let mut inside = self.output.clone();
+        inside.extend(path.split('/'));
+        inside.to_string_lossy().into_owned()
     }
 }
 
@@ -165,18 +172,10 @@ impl OutputErrorKind {
     }
 }
 
-/// The path of `file` in the folder `output`, as it was given, with no
-/// separator added when it already ends in one.
-fn file_in(output: &str, file: &str) -> String {
-    if output.is_empty() || output.ends_with(['/', MAIN_SEPARATOR]) {
-        format!("{output}{file}")
-    } else {
-        format!("{output}/{file}")
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::path::MAIN_SEPARATOR_STR;
+
     use rstest::rstest;
 
     use super::*;
@@ -184,7 +183,7 @@ mod tests {
 
     fn said(target: BuildTarget, kind: OutputErrorKind) -> String {
         OutputError {
-            output: PathBuf::from("site/out"),
+            output: ["site", "out"].iter().collect(),
             target,
             kind,
         }
@@ -261,6 +260,9 @@ mod tests {
         #[case] kind: OutputErrorKind,
         #[case] expected: &str,
     ) {
-        assert_eq!(said(target, kind), expected);
+        // The cases write the path with `/`, which the display gives with the system's separator.
+        let (path, message) = expected.split_once(": ").expect("a path, then a message");
+        let path = path.replace('/', MAIN_SEPARATOR_STR);
+        assert_eq!(said(target, kind), format!("{path}: {message}"));
     }
 }
