@@ -19,17 +19,17 @@ function withoutEmpty(item: TreeItem): TreeItem {
   return items === undefined || items.length === 0 ? rest : { ...rest, items: items.map(withoutEmpty) };
 }
 
-// Rule 89: the home page, then the folders and the features, each feature's contents inside it.
-test("the tree holds the items ghg 1 wrote, but for their addresses", () => {
+// Rule 89: the home page, the tree's root, with the folders and the features inside it, each feature's contents inside its own.
+test("the tree holds the items ghg 1 wrote, but for their addresses, inside the home page's", () => {
   const items = treeItems(words, billingDescriptor, billingFeatures).map(withoutEmpty);
   const written = writtenTree();
-  assert.deepEqual(items, [written[0], written.find((item) => item.address === "#billing/")]);
+  assert.deepEqual(items, [{ ...written[0], items: [written.find((item) => item.address === "#billing/")] }]);
 });
 
 // Rule 90: the current page's item and every item it is inside.
 test("the path to a page runs from its item out", () => {
   const items = treeItems(words, billingDescriptor, billingFeatures);
-  assert.deepEqual(pathToPage(items, { kind: "feature", page: "billing/archive/closed #1" }), ["#billing/archive/closed%20%231", "#billing/archive/", "#billing/"]);
+  assert.deepEqual(pathToPage(items, { kind: "feature", page: "billing/archive/closed #1" }), ["#billing/archive/closed%20%231", "#billing/archive/", "#billing/", "#"]);
   assert.deepEqual(pathToPage(items, { kind: "home" }), ["#"]);
   assert.deepEqual(pathToPage(items, { kind: "tags" }), []);
 });

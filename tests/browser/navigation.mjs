@@ -128,7 +128,9 @@ try {
     await page.waitForTimeout(50);
     expect(`${scheme}, the skip link`, await seen(page), { focus: "#ghg_main", hash: "#billing/refunds#refund-a-refund" });
 
-    // A link of the folder tree to another page, then the other pages of the site, each held to the rules.
+    // A link of the folder tree to another page, inside the root, which starts collapsed, then the other pages of the site, each held to the rules.
+    await page.locator('nav.ghg-tree [role="treeitem"][href="#"]').focus();
+    await page.keyboard.press("ArrowRight");
     await page.click('nav.ghg-tree a[href="#outlines"]');
     await page.waitForTimeout(SETTLED);
     expect(`${scheme}, the tree followed`, await seen(page), { heading: "Feature: Withdraw cash at the counter", focus: "h1", said: "Feature: Withdraw cash at the counter, outlines.feature" });

@@ -21,10 +21,17 @@ test("a narrow window shows the tree as the button says, any other as the checkb
 });
 
 test("an item on the path to the current page is expanded whatever was remembered", () => {
-  assert.equal(startExpanded(true, "collapsed"), true);
-  assert.equal(startExpanded(false, null), false);
-  assert.equal(startExpanded(false, "expanded"), true);
-  assert.equal(startExpanded(false, "collapsed"), false);
+  assert.equal(startExpanded(true, "collapsed", false), true);
+  assert.equal(startExpanded(false, null, false), false);
+  assert.equal(startExpanded(false, "expanded", false), true);
+  assert.equal(startExpanded(false, "collapsed", false), false);
+});
+
+// Rule 90: the root, the home page's item, starts collapsed, even with the current page inside it, unless the reader expanded it.
+test("the root starts collapsed unless the reader expanded it", () => {
+  assert.equal(startExpanded(true, null, true), false);
+  assert.equal(startExpanded(false, null, true), false);
+  assert.equal(startExpanded(true, "expanded", true), true);
 });
 
 test("a resize hides the tree once it is not shown, the checkbox on a narrow window and the button on a wide one", () => {

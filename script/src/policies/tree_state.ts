@@ -61,7 +61,7 @@ export function focusHidden(place: FocusPlace, narrow: boolean, shown: boolean):
   }
 }
 
-/** An item the current page is inside is always expanded. */
-export function startExpanded(onPath: boolean, kept: string | null): boolean {
-  return onPath || kept === EXPANDED;
+/** An item the current page is inside is always expanded, but the tree's root, the home page's item, which starts collapsed unless the reader expanded it, so that the tree reads as one line. */
+export function startExpanded(onPath: boolean, kept: string | null, root: boolean): boolean {
+  return kept === EXPANDED || (onPath && !root);
 }

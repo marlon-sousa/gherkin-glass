@@ -43,7 +43,8 @@ export class DomTree implements TreeView {
     for (const link of tree?.querySelectorAll<HTMLAnchorElement>("a[role='treeitem']") ?? []) {
       this.add(link);
     }
-    const stop = this.nodes.find((node) => node.address === current) ?? this.nodes[0];
+    // The current page's item, unless it is inside a collapsed item, as inside the root that starts collapsed.
+    const stop = this.visible().find((node) => node.address === current) ?? this.nodes[0];
     if (stop) {
       stop.link.tabIndex = 0;
     }

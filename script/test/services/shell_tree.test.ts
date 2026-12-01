@@ -45,15 +45,16 @@ test("the tree marks the page drawn, each time one is", async () => {
   tree.show({ kind: "feature", page: "billing/refunds" });
   await settled();
   assert.equal(current(document), "#billing/refunds");
+  // The root starts collapsed, with the way to the current page open inside it.
   assert.deepEqual(expanded(document), ["#billing/", "#billing/refunds"]);
   assert.equal(document.querySelector('[role="treeitem"]')?.getAttribute("href"), "#");
   tree.show({ kind: "feature", page: "billing/archive/closed #1" });
   assert.equal(current(document), "#billing/archive/closed%20%231");
   assert.deepEqual(expanded(document), ["#billing/", "#billing/archive/", "#billing/archive/closed%20%231"]);
-  // Rule 91: the tree's one stop of the Tab key is the current page's item.
+  // Rule 91: the tree's one stop of the Tab key is the root while it is collapsed, with the current page's item inside it.
   assert.deepEqual(
     [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].filter((item) => item.tabIndex === 0).map((item) => item.getAttribute("href")),
-    ["#billing/archive/closed%20%231"],
+    ["#"],
   );
   tree.show({ kind: "tags" });
   assert.equal(current(document), undefined);
