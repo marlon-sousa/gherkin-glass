@@ -37,7 +37,7 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
   let reveal: (id: string) => void = () => {};
   let drawing = 0;
   let hash = address.hash();
-  /** What waits on the timer for the page drawn last. */
+  /** What waits on the timer for the page drawn last, until its breadcrumb and tree are drawn. */
   let pending: (() => void) | null = null;
 
   const later = (milliseconds: number, handler: () => void): void => {
@@ -48,7 +48,7 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
     });
   };
 
-  /** Runs at once what waits for the page drawn last, and what that in turn waits for. */
+  /** Runs at once what waits for the page drawn last, up to drawing its breadcrumb and tree, leaving the release of the focus on its timer. */
   const finish = (): void => {
     while (pending !== null) {
       const handler = pending;
@@ -110,7 +110,7 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
       parts.afterFocus(page);
       // NVDA 2026.3.1 in Chrome 158 goes back to the top of the page when the element its cursor is on disappears, a moment after the focus has left it.
       if (reached) {
-        later(SETTLE_MILLISECONDS, () => canvas.releaseFocus());
+        timer.after(SETTLE_MILLISECONDS, () => canvas.releaseFocus());
       }
     };
     const settle = (): void => {
