@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use notify_debouncer_full::notify::event::ModifyKind;
 use notify_debouncer_full::notify::{Error as NotifyError, Event, EventKind, RecursiveMode};
 use notify_debouncer_full::{DebounceEventHandler, DebounceEventResult, new_debouncer};
 
@@ -150,7 +151,7 @@ impl DebounceEventHandler for Reporter {
 impl Reporter {
     fn changed<'a>(&self, events: impl Iterator<Item = &'a Event>) -> Vec<PathBuf> {
         let mut paths: Vec<PathBuf> = events
-            .filter(|event| is_change(event))
+            .filter(|event| is_change(event, cfg!(windows)))
             .flat_map(|event| &event.paths)
             .flat_map(|path| self.given(path))
             .collect();
@@ -166,9 +167,19 @@ impl Reporter {
     }
 }
 
-/// Opening or reading a file is not changing it, and every build reads them all.
-fn is_change(event: &Event) -> bool {
-    !matches!(event.kind, EventKind::Access(_))
+/// Opening or reading a file is not changing it, and every build reads them all. Nor, on Windows,
+/// is the change Windows 11 reports of a folder when a file is made in it, which notify 8.2.2
+/// gives as `ModifyKind::Any`: a folder is reported only where a folder watched with its
+/// subfolders holds it, so what changed in it is reported at its own path. Elsewhere that kind
+/// counts, since notify's kqueue backend gives it for a subfolder made or removed.
+fn is_change(event: &Event, on_windows: bool) -> bool {
+    match event.kind {
+        EventKind::Access(_) => false,
+        EventKind::Modify(ModifyKind::Any) if on_windows => {
+            !event.paths.iter().all(|path| path.is_dir())
+        }
+        _ => true,
+    }
 }
 
 fn parent(file: &Path) -> &Path {
@@ -196,6 +207,10 @@ fn error_at(path: &Path) -> impl FnOnce(NotifyError) -> WatchError + use<> {
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc::channel;
+
+    use notify_debouncer_full::notify::event::{AccessKind, CreateKind, MetadataKind, RenameMode};
+
+    use rstest::rstest;
 
     use super::*;
 
@@ -233,8 +248,8 @@ mod tests {
             tell: Box::new(drop),
         };
         let event = |kind, path: &str| Event::new(kind).add_path(path.into());
-        let modified = EventKind::Modify(notify_debouncer_full::notify::event::ModifyKind::Any);
-        let opened = EventKind::Access(notify_debouncer_full::notify::event::AccessKind::Any);
+        let modified = EventKind::Modify(ModifyKind::Any);
+        let opened = EventKind::Access(AccessKind::Any);
         let events = [
             event(modified, "/p/features/sub/a.feature"),
             event(modified, "/p/ghg.toml"),
@@ -248,6 +263,39 @@ mod tests {
                 PathBuf::from("features/sub/a.feature"),
                 PathBuf::from("ghg.toml")
             ]
+        );
+    }
+
+    #[rstest]
+    #[case::on_windows(true, false)]
+    #[case::elsewhere(false, true)]
+    fn a_folder_modified_in_no_given_way_counts_only_off_windows(
+        #[case] on_windows: bool,
+        #[case] counts: bool,
+    ) {
+        let modified =
+            |path: PathBuf| Event::new(EventKind::Modify(ModifyKind::Any)).add_path(path);
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert_eq!(is_change(&modified(root.join("src")), on_windows), counts);
+        assert!(is_change(&modified(root.join("Cargo.toml")), on_windows));
+    }
+
+    #[test]
+    fn a_folder_s_name_made_or_metadata_changed_is_reported() {
+        let root = env!("CARGO_MANIFEST_DIR");
+        let reporter = Reporter {
+            places: vec![folder("here", root)],
+            tell: Box::new(drop),
+        };
+        let inside = Path::new(root).join("src");
+        let event = |kind| Event::new(kind).add_path(inside.clone());
+        let renamed = event(EventKind::Modify(ModifyKind::Name(RenameMode::To)));
+        let made = event(EventKind::Create(CreateKind::Folder));
+        // Such as a folder's permissions changed, on Linux.
+        let allowed = event(EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)));
+        assert_eq!(
+            reporter.changed([&renamed, &made, &allowed].into_iter()),
+            [Path::new("here").join("src")]
         );
     }
 
