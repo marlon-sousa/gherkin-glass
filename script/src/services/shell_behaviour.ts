@@ -1,4 +1,4 @@
-// Service: what the page a shell has just drawn does, its item marked in the folder tree, its search box filled and its results listed, its blocks' buttons and its keywords' notes.
+// Service: what the page a shell has just drawn does, its search box filled and its results listed, its blocks' buttons and its keywords' notes. Its item is marked in the folder tree once the focus has moved, by src/services/navigation.ts.
 
 import { type PageName, targetAddress } from "../policies/address.ts";
 import type { Documents } from "../ports/documents.ts";
@@ -9,11 +9,9 @@ import type { PageBehaviour } from "./navigation.ts";
 import { startNoteExplaining } from "./note_explaining.ts";
 import { startListing } from "./results_listing.ts";
 import type { SearchFilling } from "./searching.ts";
-import type { ShellTree } from "./shell_tree.ts";
 
 export interface ShellBehaviourParts {
   readonly drawn: DrawnPage;
-  readonly tree: ShellTree;
   /** Null for a shell without a search box. */
   readonly fillSearch: SearchFilling | null;
   readonly documents: Documents;
@@ -24,7 +22,6 @@ export interface ShellBehaviourParts {
 
 export function shellBehaviour(parts: ShellBehaviourParts): PageBehaviour {
   return (page: PageName) => {
-    parts.tree.show(page);
     if (page.kind === "search") {
       parts.fillSearch?.(page.words);
       const searchPage = parts.drawn.searchPage(page.words);

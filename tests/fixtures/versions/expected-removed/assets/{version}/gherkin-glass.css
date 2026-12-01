@@ -715,8 +715,9 @@ figcaption {
   border-top: 1px solid var(--ghg-border);
 }
 
-/* The live region a shell says each page's title in is heard, never seen. */
-#ghg_announcement {
+/* The live region a shell says each page's title in is heard, never seen, and the element the focus waits on while a page is drawn is never seen. */
+#ghg_announcement,
+.ghg-focus-hold {
   position: absolute;
   width: 1px;
   height: 1px;

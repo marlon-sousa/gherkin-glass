@@ -13,6 +13,10 @@ export class DomCanvas implements Canvas {
   private readonly frontPage: { readonly nodes: readonly Node[]; readonly title: string } | null;
   /** The shell's search box, and the place in the shell it is put back in when the `main` holding it is drawn again. */
   private readonly searchBox: { readonly form: HTMLElement; readonly parent: Node; readonly before: Node | null } | null;
+  /** The link the reader last followed, until a page drawn for it asks where the reader was. */
+  private followed: Element | null = null;
+  /** What the focus waits on while a page reached from the `main` is drawn, when it is there. */
+  private hold: HTMLElement | null = null;
 
   private constructor(
     private readonly document: Document,
@@ -24,6 +28,14 @@ export class DomCanvas implements Canvas {
     this.frontPage = main.childElementCount === 0 ? null : { nodes: [...main.childNodes].map((node) => node.cloneNode(true)), title: this.document.title };
     const form = this.document.querySelector<HTMLElement>("form.ghg-search");
     this.searchBox = form?.parentNode ? { form, parent: form.parentNode, before: form.nextSibling } : null;
+    // A screen reader in browse mode follows a link without moving the focus to it, so the link followed, not the focus, says where the reader was.
+    this.document.addEventListener(
+      "click",
+      (event) => {
+        this.followed = event.target instanceof this.document.defaultView!.Element ? event.target.closest("a[href]") : null;
+      },
+      true,
+    );
   }
 
   /** Null for a document that is not a shell, with no `main` to draw in. */
@@ -40,13 +52,43 @@ export class DomCanvas implements Canvas {
     }
   }
 
-  /** The element with the focus may be about to be replaced, which would drop the focus to the top of the document. */
   focusMain(): void {
     this.main.focus({ preventScroll: true });
   }
 
+  /**
+   * Not the `main` itself, which a screen reader reads whole when it gets the focus, and not nothing, since the browser then puts the focus on the
+   * document, which a screen reader announces. The reader was in the `main` when the focus is there, as on the `h1` the last page drawn gave it,
+   * or when the link they followed is: a screen reader in browse mode follows a link without moving the focus to it.
+   */
+  holdFocus(): boolean {
+    const followed = this.followed;
+    this.followed = null;
+    if (!this.main.contains(this.document.activeElement) && !this.main.contains(followed)) {
+      return false;
+    }
+    this.releaseFocus();
+    // Spaces that do not collapse, which a screen reader reads as silence; an empty element it reads as "blank".
+    const [hold] = drawn(this.document, <span class="ghg-focus-hold" tabindex="-1">{"   "}</span>);
+    this.hold = hold as HTMLElement;
+    this.main.before(this.hold);
+    this.hold.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** A screen reader would otherwise find the element where the reader left it, when reading the page. */
+  releaseFocus(): void {
+    this.hold?.remove();
+    this.hold = null;
+  }
+
+  setLanguage(lang: string): void {
+    if (this.document.documentElement.lang !== lang) {
+      this.document.documentElement.lang = lang;
+    }
+  }
+
   setFrame(frame: PageFrame): void {
-    this.document.documentElement.lang = frame.lang;
     const last = frame.crumbs.length - 1;
     this.breadcrumb?.replaceChildren(
       ...drawn(
@@ -81,7 +123,10 @@ export class DomCanvas implements Canvas {
     const heading = this.main.querySelector<HTMLElement>("h1");
     if (heading !== null) {
       takeFocus(heading);
-      this.document.defaultView?.scrollTo(0, 0);
+      // Only when it moves the window: a screen reader may move its own cursor to the top of the page when the page scrolls.
+      if (this.document.defaultView !== null && this.document.defaultView.scrollY !== 0) {
+        this.document.defaultView.scrollTo(0, 0);
+      }
     }
   }
 

@@ -68,7 +68,8 @@ function startShell(descriptorPath: string): void {
     address: new DomAddress(window),
     timer: new WindowTimer(),
     draw: pageDrawing({ store, words, pages: new DomPages(document, canvas, words), canvas }),
-    behave: shellBehaviour({ drawn: new DomDrawnPage(document, canvas), tree, fillSearch, documents, memory, shellPath }),
+    behave: shellBehaviour({ drawn: new DomDrawnPage(document, canvas), fillSearch, documents, memory, shellPath }),
+    afterFocus: (page) => tree.show(page),
     failure: words.text("page-not-loaded"),
     onFailure: () => tree.disable(),
   });

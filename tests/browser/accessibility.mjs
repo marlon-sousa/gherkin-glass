@@ -184,6 +184,14 @@ async function keyboardProblems(page) {
       return name;
     });
   });
+  // A shell opened at an address puts the focus on its h1, so Tab starts from an element put before everything else, which Tab never reaches.
+  await page.evaluate(() => {
+    const start = document.createElement("span");
+    start.id = "ghg_check_start";
+    start.tabIndex = -1;
+    document.body.prepend(start);
+    start.focus();
+  });
   const reached = [];
   for (let presses = 0; presses <= expected.length; presses += 1) {
     await page.keyboard.press("Tab");
@@ -191,6 +199,7 @@ async function keyboardProblems(page) {
     if (focused === "nothing") break;
     reached.push(focused);
   }
+  await page.evaluate(() => document.getElementById("ghg_check_start")?.remove());
   if (JSON.stringify(reached) === JSON.stringify(expected)) return [];
   return [
     `keyboard: Tab reached ${JSON.stringify(reached)}, where the page shows ${JSON.stringify(expected)}`,

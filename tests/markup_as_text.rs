@@ -24,13 +24,14 @@ const ELEMENTS: [&str; 29] = [
 ];
 
 /// Every attribute the shell and its front page hold.
-const ATTRIBUTES: [&str; 47] = [
+const ATTRIBUTES: [&str; 48] = [
     "aria-autocomplete",
     "aria-controls",
     "aria-describedby",
     "aria-expanded",
     "aria-label",
     "aria-labelledby",
+    "aria-live",
     "autocomplete",
     "charset",
     "checked",

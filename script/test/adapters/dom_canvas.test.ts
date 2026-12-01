@@ -31,18 +31,52 @@ test("the main is marked busy while drawn, and words are said in the live region
   assert.equal(window.document.querySelector("#ghg_announcement")!.textContent, "Tags, Site");
 });
 
-// Rules 85 and 42: the breadcrumb ends with the page's own crumb, and the page's language is the document's.
-test("the frame sets the document's language and the breadcrumb, its last crumb the current page", () => {
+// Rule 240: a reader in the main, by the focus or by the link followed, waits on a silent element just before it; one outside it stays where it is.
+test("the focus is held on a silent element before the main only when the reader was in the main", () => {
+  const { window, canvas } = shell();
+  const main = window.document.querySelector("main")!;
+  main.innerHTML = '<h1 tabindex="-1">Old page</h1><a href="#billing/">billing</a>';
+  const skip = window.document.querySelector("a.ghg-skip") as unknown as HTMLElement;
+  skip.focus();
+  assert.equal(canvas.holdFocus(), false);
+  assert.equal(window.document.activeElement, skip as unknown as Element);
+
+  // The focus in the main, as on the h1 the last page drawn gave it.
+  (main.querySelector("h1") as unknown as HTMLElement).focus();
+  assert.equal(canvas.holdFocus(), true);
+  const hold = window.document.querySelector(".ghg-focus-hold")!;
+  assert.equal(window.document.activeElement, hold);
+  assert.equal(hold.nextElementSibling, main);
+  assert.equal(hold.textContent, "   ");
+  assert.equal(window.document.querySelectorAll(".ghg-focus-hold").length, 1);
+  canvas.releaseFocus();
+  assert.equal(window.document.querySelector(".ghg-focus-hold"), null);
+
+  // A link of the main followed in browse mode, while the focus is outside it.
+  skip.focus();
+  main.querySelector("a")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  assert.equal(canvas.holdFocus(), true);
+  canvas.releaseFocus();
+});
+
+// Rule 42: the page's language is the document's.
+test("the document's language is set to the page's", () => {
+  const { window, canvas } = shell();
+  canvas.setLanguage("pt");
+  assert.equal(window.document.documentElement.lang, "pt");
+});
+
+// Rule 85: the breadcrumb ends with the page's own crumb.
+test("the frame draws the breadcrumb, its last crumb the current page", () => {
   const { window, canvas } = shell();
   canvas.setFrame({ title: "", lang: "pt", crumbs: [{ address: "#", words: [{ text: "Site", isolated: false }], lang: null }, { address: "#saque", words: [{ text: "Saque", isolated: true }], lang: "pt" }] });
-  assert.equal(window.document.documentElement.lang, "pt");
   assert.equal(
     window.document.querySelector("nav.ghg-breadcrumb")!.innerHTML,
     '<ol><li><a href="#">Site</a></li><li><a href="#saque" aria-current="page"><bdi lang="pt">Saque</bdi></a></li></ol>',
   );
 });
 
-// Rule 240: the focus moves to the h1, with the window at the top of the page, or to an element, which takes it without being a stop of the Tab key.
+// Rule 240: the focus moves to the h1, with the window at the top of the page, scrolled only when it is not there already, or to an element, which takes it without being a stop of the Tab key.
 test("the focus moves to the h1, or to the element an id names, which then holds tabindex -1", () => {
   const { window, canvas } = shell();
   window.document.querySelector("main")!.innerHTML = '<h1>Title</h1><h2 id="store-credit">Store credit</h2>';
@@ -50,6 +84,9 @@ test("the focus moves to the h1, or to the element an id names, which then holds
   window.scrollTo = ((x: number, y: number) => scrolledTo.push([x, y])) as typeof window.scrollTo;
   canvas.focusHeading();
   assert.equal(window.document.activeElement!.tagName, "H1");
+  assert.deepEqual(scrolledTo, []);
+  Object.defineProperty(window, "scrollY", { value: 300, configurable: true });
+  canvas.focusHeading();
   assert.deepEqual(scrolledTo, [[0, 0]]);
   assert.equal(canvas.focusElement("store-credit"), true);
   assert.equal(window.document.activeElement!.id, "store-credit");

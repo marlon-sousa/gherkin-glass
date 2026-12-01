@@ -105,12 +105,12 @@ try {
   await rebuild();
   assert.equal((await where()).scrollY, 0, "top case");
 
-  assert.equal((await where()).focused, "BODY", "top case, nothing focused");
+  assert.equal((await where()).focused, "H1", "top case, the page opened at its h1");
 
   // A heading the page no longer has: the page opens as any page does.
   await page.evaluate((id) => document.getElementById(id).scrollIntoView(), heading(5));
   await rebuild((text) => text.replace("Scenario number 5", "Scenario renamed"));
-  assert.equal((await where()).focused, "BODY", "renamed case, nothing focused");
+  assert.equal((await where()).focused, "H1", "renamed case, the page opened at its h1");
 
   // While ghg serve does not answer, the script keeps asking.
   const port = new URL(address).port;

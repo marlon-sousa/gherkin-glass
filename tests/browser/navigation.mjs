@@ -2,8 +2,8 @@
 // checked in Chromium with Playwright on the shells of tests/fixtures/pages,
 // tests/fixtures/front-page and the history of versions of
 // tests/fixtures/versions/history, built and served: the shell opened at an address draws its page,
-// sets its title, says nothing and moves the focus only to the anchor's
-// element; a link followed to another page, the browser's Back, a link to an
+// sets its title, says nothing and moves the focus to the anchor's element
+// or else to its h1; a link followed to another page, the browser's Back, a link to an
 // anchor of another page and one of the page shown, and the skip link, each
 // leave the focus, the title, the live region, the address and the scroll as
 // the rule says. Every page drawn is held to the rules of "Accessibility" in
@@ -71,19 +71,27 @@ try {
       for (const found of await violations(page)) problems.push(`${scheme}, ${what}: ${found}`);
     };
 
-    // Opened at an address: the title is set, nothing is said, and the focus stays where the browser put it.
+    // Opened at an address: the title is set, nothing is said, and the focus is on the page's h1.
     await page.goto(`${site.address}index.html#billing/refunds`);
     await page.waitForTimeout(SETTLED);
     expect(`${scheme}, opened at a page`, await seen(page), {
       title: "Feature: Refunds & <returns>, billing/refunds.feature",
       heading: "Feature: Refunds & <returns>",
       said: "",
-      focus: "body",
+      focus: "h1",
       busy: null,
       lang: "en",
     });
     await check("a feature's page");
+    // From the top of the page, from an element put before everything else, the first Tab reaches the skip link.
+    await page.evaluate(() => {
+      const start = document.createElement("span");
+      start.tabIndex = -1;
+      document.body.prepend(start);
+      start.focus();
+    });
     await page.keyboard.press("Tab");
+    await page.evaluate(() => document.body.firstElementChild?.remove());
     const first = await page.evaluate(() => document.activeElement?.textContent);
     if (first !== "Skip to content") problems.push(`${scheme}: the first Tab reaches ${JSON.stringify(first)}, not the skip link`);
 

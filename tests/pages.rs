@@ -149,7 +149,7 @@ fn the_shell_links_its_assets_and_ends_with_the_footer() {
         assert!(page.contains(link), "{link}");
     }
     assert!(page.contains(
-        "</main>\n<p id=\"ghg_announcement\" role=\"status\"></p>\n<footer class=\"ghg-footer\">\n<p>Built with \
+        "</main>\n<p id=\"ghg_announcement\" role=\"status\" aria-live=\"assertive\"></p>\n<footer class=\"ghg-footer\">\n<p>Built with \
          <a href=\"https://github.com/marlon-sousa/gherkin-glass\">gherkin-glass</a> {version}</p>\n\
          </footer>\n</div>\n</div>\n"
     ));
