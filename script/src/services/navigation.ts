@@ -104,11 +104,9 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
     canvas.setLanguage(frame.lang);
     reveal = parts.behave(page);
     canvas.setBusy(false);
-    // NVDA 2026.3.1 in Chrome 158 announces the document when the element with the focus disappears, and the breadcrumb and the tree may hold the link followed.
     const surround = (): void => {
       canvas.setFrame(frame);
       parts.afterFocus(page);
-      // NVDA 2026.3.1 in Chrome 158 goes back to the top of the page when the element its cursor is on disappears, a moment after the focus has left it.
       if (reached) {
         timer.after(SETTLE_MILLISECONDS, () => canvas.releaseFocus());
       }
@@ -118,8 +116,6 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
       canvas.setTitle(frame.title);
       if (reached) {
         canvas.announce(frame.title);
-      }
-      if (reached) {
         later(FRAME_MILLISECONDS, surround);
       } else {
         surround();

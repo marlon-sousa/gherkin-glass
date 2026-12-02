@@ -28,7 +28,6 @@ export class DomAddress implements Address {
         event.preventDefault();
         handler(hash);
       } else if (hash === "#") {
-        // An empty `#` names the top of the page, where Chrome 158 scrolls and NVDA 2026.3.1 moves its cursor, saying what is there.
         event.preventDefault();
         if (this.window.location.hash !== "") {
           const address = new URL(this.window.location.href);

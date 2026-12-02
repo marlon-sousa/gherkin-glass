@@ -1,5 +1,6 @@
 // Adapter: the canvas port over a shell's markup, its `main`, its breadcrumb and its live region, with the front page its `main` may arrive holding.
 
+import { followedLink } from "./followed_link.ts";
 import { drawn } from "./jsx/drawing.ts";
 import type { Child } from "./jsx/jsx_runtime.ts";
 import { MessageParts } from "./jsx/message_parts.tsx";
@@ -26,12 +27,10 @@ export class DomCanvas implements Canvas {
     this.liveRegion = this.document.getElementById("ghg_announcement");
     // Copies, so that what a visit adds to the front page, such as its buttons' listeners, is not there the next time.
     this.frontPage = main.childElementCount === 0 ? null : { nodes: [...main.childNodes].map((node) => node.cloneNode(true)), title: this.document.title };
-    // NVDA 2026.3.1 in browse mode, in Chrome 158, follows a link without moving the focus to it.
     this.document.addEventListener(
       "click",
       (event) => {
-        const view = this.document.defaultView;
-        this.followed = view !== null && event.target instanceof view.Element ? event.target.closest("a[href]") : null;
+        this.followed = followedLink(event);
       },
       true,
     );
@@ -119,7 +118,6 @@ export class DomCanvas implements Canvas {
     const heading = [...this.main.querySelectorAll<HTMLElement>("h1")].find((element) => !this.isLeaving(element));
     if (heading !== undefined) {
       takeFocus(heading);
-      // NVDA 2026.3.1 in Chrome 158 may move its own cursor to the top of the page when the window scrolls.
       if (this.document.defaultView !== null && this.document.defaultView.scrollY !== 0) {
         this.document.defaultView.scrollTo(0, 0);
       }
