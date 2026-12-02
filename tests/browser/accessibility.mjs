@@ -301,7 +301,7 @@ async function treeProblems(page) {
 // are shown; Escape closes the list and keeps the words, and a second Escape
 // empties it. The word typed again, Enter with no result chosen opens the page
 // of search results, which is checked with axe-core while it lists them, and
-// whose own field searches again with Enter, as a new page that Back leaves.
+// where the shell's field searches again with Enter, as a new page that Back leaves.
 // The page searched from is then opened again. Returns null for a page without
 // a search box. docs/BEHAVIOUR.md, rules 156, 214 and 217.
 async function searchProblems(page) {
@@ -357,19 +357,19 @@ async function searchProblems(page) {
     await page.waitForFunction(() => document.activeElement?.localName === "h1", null, { timeout: 5000 });
     for (const line of await violations(page)) problems.push(`search results for "${word}": ${line}`);
     for (const line of (await partProblems(page)).lines) problems.push(`search results for "${word}": ${line}`);
-    // Rule 217: the page's field is the same combobox, holding the words.
-    const own = page.locator("main form.ghg-search .ghg-search-field");
+    // Rule 217: the page's field is the shell's combobox, holding the words.
+    const own = page.locator("form.ghg-search .ghg-search-field");
     if ((await own.inputValue()) !== word) problems.push(`search results for "${word}": the field holds ${JSON.stringify(await own.inputValue())}`);
-    if (!(await page.locator("main .ghg-search-all").isVisible())) problems.push(`search results for "${word}": the link to every result is hidden while the field holds the words`);
+    if (!(await page.locator(".ghg-search-all").isVisible())) problems.push(`search results for "${word}": the link to every result is hidden while the field holds the words`);
     step = "typing in the page's field";
     await own.focus();
     await page.keyboard.press("End");
     await page.keyboard.type(` ${word}`);
-    await page.waitForFunction(() => document.querySelectorAll("main .ghg-search-results [role=option]").length > 0, null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelectorAll(".ghg-search-results [role=option]").length > 0, null, { timeout: 5000 });
     await page.keyboard.press("ArrowDown");
     const ownChosen = await page.evaluate(() => {
-      const field = document.querySelector("main form.ghg-search .ghg-search-field");
-      const first = document.querySelector("main .ghg-search-results [role=option]");
+      const field = document.querySelector("form.ghg-search .ghg-search-field");
+      const first = document.querySelector(".ghg-search-results [role=option]");
       return document.activeElement === field && field.getAttribute("aria-activedescendant") === first?.id;
     });
     if (!ownChosen) problems.push(`search results for "${word}": Down after typing did not choose the first result with the focus in the field`);

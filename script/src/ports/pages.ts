@@ -20,7 +20,7 @@ export interface Pages {
   tagIndex(view: TagIndexView): void;
   tag(view: TagPageView): void;
   sentences(view: SentencesView): void;
-  /** Draws the page of search results, the shell's search box under its `h1`, until another page is drawn. */
+  /** Draws the page of search results, until another page is drawn. */
   search(view: SearchPageView): void;
   notice(view: NoticeView): void;
   /** Puts first in the page just drawn the note of a site built from a list of feature files, which reads `words`. */

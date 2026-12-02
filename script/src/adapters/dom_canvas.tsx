@@ -11,16 +11,12 @@ export class DomCanvas implements Canvas {
   private readonly liveRegion: HTMLElement | null;
   /** What the `main` arrived holding, and the title the shell arrived with, when it holds the front page. */
   private readonly frontPage: { readonly nodes: readonly Node[]; readonly title: string } | null;
-  /** The shell's search box, and the place in the shell it is put back in when the `main` holding it is drawn again. */
-  private readonly searchBox: { readonly form: HTMLElement; readonly parent: Node; readonly before: Node | null } | null;
   /** The link the reader last followed, until a page drawn for it asks where the reader was. */
   private followed: Element | null = null;
   /** Whether the next page drawn keeps what the `main` held until the focus is released. */
   private holding = false;
   /** What the `main` held before the page drawn last, kept unseen while the focus may still be in it. */
   private leaving: Element[] = [];
-  /** The search box, when the page drawn last does not hold it and the focus was in it, kept unseen in the `main` until it goes back to the shell. */
-  private returning: HTMLElement | null = null;
 
   private constructor(
     private readonly document: Document,
@@ -30,8 +26,6 @@ export class DomCanvas implements Canvas {
     this.liveRegion = this.document.getElementById("ghg_announcement");
     // Copies, so that what a visit adds to the front page, such as its buttons' listeners, is not there the next time.
     this.frontPage = main.childElementCount === 0 ? null : { nodes: [...main.childNodes].map((node) => node.cloneNode(true)), title: this.document.title };
-    const form = this.document.querySelector<HTMLElement>("form.ghg-search");
-    this.searchBox = form?.parentNode ? { form, parent: form.parentNode, before: form.nextSibling } : null;
     // NVDA 2026.3.1 in browse mode, in Chrome 158, follows a link without moving the focus to it.
     this.document.addEventListener(
       "click",
@@ -82,11 +76,6 @@ export class DomCanvas implements Canvas {
       element.remove();
     }
     this.leaving = [];
-    if (this.returning !== null && this.searchBox !== null) {
-      this.returning.classList.remove("ghg-leaving");
-      this.searchBox.parent.insertBefore(this.returning, this.searchBox.before);
-    }
-    this.returning = null;
   }
 
   setLanguage(lang: string): void {
@@ -162,58 +151,25 @@ export class DomCanvas implements Canvas {
     this.draw(<p>{words}</p>);
   }
 
-  /** The shell's search box, to draw in the `main` of the page of search results. */
-  searchForm(): HTMLElement | null {
-    return this.searchBox?.form ?? null;
-  }
-
-  /** Whether `node` is in what the `main` held before the page drawn last, which `holdFocus` kept, the search box waiting to go back to the shell included. */
+  /** Whether `node` is in what the `main` held before the page drawn last, which `holdFocus` kept. */
   isLeaving(node: Node): boolean {
-    return this.leaving.some((element) => element.contains(node)) || (this.returning?.contains(node) ?? false);
+    return this.leaving.some((element) => element.contains(node));
   }
 
-  /** Puts what `page` draws in the `main` in place of what it held, the search box back in its place in the shell unless `page` holds it. After `holdFocus`, the page drawn goes first in the `main` and what it held stays after it, unseen, until `releaseFocus`; the search box, when the focus is in it, is not moved meanwhile. */
+  /** Puts what `page` draws in the `main` in place of what it held. After `holdFocus`, the page drawn goes first in the `main` and what it held stays after it, unseen, until `releaseFocus`. */
   draw(page: Child): void {
     const nodes = drawn(this.document, page);
-    const search = this.searchBox;
-    const box = search?.form ?? null;
     const holding = this.holding;
     this.holding = false;
-    const held = box !== null && nodes.includes(box);
-    // The search box with the focus is not moved while the focus may still be in it.
-    const stays = holding && box !== null && this.main.contains(box) && box.contains(this.document.activeElement);
-    if (search !== null && box !== null && (held || !stays)) {
-      box.classList.remove("ghg-leaving");
-      this.returning = null;
-      if (!held && this.main.contains(box)) {
-        search.parent.insertBefore(box, search.before);
-      }
-    }
     if (!holding) {
       this.main.replaceChildren(...nodes);
       return;
     }
-    this.leaving = [...this.main.children].filter((element) => element !== box);
-    this.mark(this.leaving);
-    if (box !== null && held && stays) {
-      // The page drawn around the search box, which stays where it is, then what the `main` held after it.
-      const at = nodes.indexOf(box);
-      box.before(...nodes.slice(0, at));
-      box.after(...nodes.slice(at + 1));
-      this.main.append(...this.leaving);
-      return;
-    }
-    if (box !== null && stays) {
-      this.returning = box;
-      this.mark([box]);
-    }
-    this.main.prepend(...nodes);
-  }
-
-  private mark(elements: readonly Element[]): void {
-    for (const element of elements) {
+    this.leaving = [...this.main.children];
+    for (const element of this.leaving) {
       element.classList.add("ghg-leaving");
     }
+    this.main.prepend(...nodes);
   }
 }
 

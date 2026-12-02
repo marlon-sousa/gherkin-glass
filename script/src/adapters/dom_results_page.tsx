@@ -1,16 +1,15 @@
-// Adapter: the markup of the page of search results, drawn from its view, in the elements and classes the stylesheet styles, with the shell's search box put under its `h1`.
+// Adapter: the markup of the page of search results, drawn from its view, in the elements and classes the stylesheet styles.
 
 import type { Markup } from "./jsx/jsx_runtime.ts";
 import type { SearchPageView } from "../policies/search_page_view.ts";
 
-/** The content of the page's `main`, `searchBox` moved into it. */
-export function resultsPage(view: SearchPageView, searchBox: Node | null): Markup {
+/** The content of the page's `main`. */
+export function resultsPage(view: SearchPageView): Markup {
   const words = view.words;
   const headings = words.headings;
   return (
     <>
       <h1 class="ghg-search-heading">{view.heading}</h1>
-      {searchBox}
       <p class="ghg-results-status" role="status" />
       <div
         class="ghg-search-groups"

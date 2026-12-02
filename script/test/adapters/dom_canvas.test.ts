@@ -111,7 +111,7 @@ test("the focus moves to the h1, or to the element an id names, which then holds
   assert.equal(canvas.focusElement("nowhere"), false);
 });
 
-const FRONT_PAGE_SHELL = SHELL.replace('<main id="ghg_main" tabindex="-1" aria-busy="true"></main>', '<form class="ghg-search"></form><main id="ghg_main" tabindex="-1" aria-busy="true"><h1>Banking</h1><button>Open</button></main>');
+const FRONT_PAGE_SHELL = SHELL.replace('<main id="ghg_main" tabindex="-1" aria-busy="true"></main>', '<main id="ghg_main" tabindex="-1" aria-busy="true"><h1>Banking</h1><button>Open</button></main>');
 
 // Rule 241: the front page is put back as it arrived, whatever a visit added to it.
 test("the front page is put back as it arrived, each time a fresh copy", () => {
@@ -126,67 +126,12 @@ test("the front page is put back as it arrived, each time a fresh copy", () => {
   assert.notEqual(main.querySelector("button"), first);
 });
 
-// Rules 216 and 217: the search box drawn in the page of search results goes back to the shell with any other page.
-test("the search box goes back to its place in the shell when another page or the front page is drawn", () => {
-  const { window, canvas } = shell(FRONT_PAGE_SHELL);
-  const form = canvas.searchForm()!;
-  const main = window.document.querySelector("main")!;
-  canvas.draw([form]);
-  assert.equal(form.parentElement, main);
-  canvas.restoreFrontPage();
-  assert.equal(form.nextElementSibling, main);
-  canvas.draw([form]);
-  canvas.drawFailure("This page could not be loaded.");
-  assert.equal(form.nextElementSibling, main);
-});
-
-const SEARCH_SHELL = SHELL.replace('<main id="ghg_main" tabindex="-1" aria-busy="true"></main>', '<form class="ghg-search"><input class="ghg-search-field"></form><main id="ghg_main" tabindex="-1" aria-busy="true"></main>');
-
 /** An element of `window`'s document named by `tag`, holding `text`, as a node to draw. */
 function element(window: Window, tag: string, text = ""): Node {
   const made = window.document.createElement(tag);
   made.textContent = text;
   return made as unknown as Node;
 }
-
-// Rule 240: searching again from the page of search results, the search box with the focus is not moved, the page drawn around it and first in the main.
-test("the search box with the focus stays where it is when the page drawn holds it", () => {
-  const { window, canvas } = shell(SEARCH_SHELL);
-  const form = canvas.searchForm()!;
-  const main = window.document.querySelector("main")!;
-  canvas.draw([element(window, "h1", "Results for a"), form, element(window, "ol", "a")]);
-  const field = form.querySelector("input") as unknown as HTMLElement;
-  field.focus();
-  canvas.holdFocus();
-  canvas.draw([element(window, "h1", "Results for b"), form, element(window, "ol", "b")]);
-  assert.equal(window.document.activeElement, field);
-  assert.deepEqual(
-    [...main.children].map((child) => `${child.textContent} ${child.className}`),
-    ["Results for b ", " ghg-search", "b ", "Results for a ghg-leaving", "a ghg-leaving"],
-  );
-  canvas.releaseFocus();
-  assert.deepEqual([...main.children].map((child) => child.className), ["", "ghg-search", ""]);
-});
-
-// Rule 240: a page drawn without the search box, while the focus is in it, leaves it in the main, unseen, until released, when it goes back to the shell.
-test("the search box with the focus goes back to the shell only once released", () => {
-  const { window, canvas } = shell(SEARCH_SHELL);
-  const form = canvas.searchForm()!;
-  const main = window.document.querySelector("main")!;
-  canvas.draw([element(window, "h1", "Results for a"), form]);
-  const field = form.querySelector("input") as unknown as HTMLElement;
-  field.focus();
-  canvas.holdFocus();
-  canvas.draw([element(window, "h1", "Refunds")]);
-  assert.equal(window.document.activeElement, field);
-  assert.equal(form.parentElement, main);
-  assert.equal(form.classList.contains("ghg-leaving"), true);
-  assert.equal(canvas.isLeaving(field as unknown as Node), true);
-  canvas.releaseFocus();
-  assert.equal(form.nextElementSibling, main);
-  assert.equal(form.classList.contains("ghg-leaving"), false);
-  assert.deepEqual([...main.children].map((child) => child.textContent), ["Refunds"]);
-});
 
 // Rule 240: a page drawn while the focus is still in what the page before kept keeps that too, until released.
 test("what a page kept stays while the focus is in it, when another page is drawn", () => {
@@ -203,25 +148,4 @@ test("what a page kept stays while the focus is in it, when another page is draw
   assert.deepEqual([...main.children].map((child) => child.textContent), ["Banking", "billing", "billing"]);
   canvas.releaseFocus();
   assert.deepEqual([...main.children].map((child) => child.textContent), ["Banking"]);
-});
-
-// Rule 240: from a page of search results to another, the focus elsewhere in the main, the search box goes to the page drawn, seen, and is never removed with what the main held.
-test("the search box goes to the page drawn that holds it, whatever has the focus", () => {
-  const { window, canvas } = shell(SEARCH_SHELL);
-  const form = canvas.searchForm()!;
-  const main = window.document.querySelector("main")!;
-  canvas.draw([element(window, "h1", "Results for a"), form, element(window, "ol", "a")]);
-  const heading = main.querySelector("h1") as unknown as HTMLElement;
-  heading.tabIndex = -1;
-  heading.focus();
-  canvas.holdFocus();
-  canvas.draw([element(window, "h1", "Results for b"), form, element(window, "ol", "b")]);
-  assert.equal(window.document.activeElement, heading);
-  assert.deepEqual(
-    [...main.children].map((child) => `${child.textContent} ${child.className}`),
-    ["Results for b ", " ghg-search", "b ", "Results for a ghg-leaving", "a ghg-leaving"],
-  );
-  canvas.releaseFocus();
-  assert.equal(form.parentElement, main);
-  assert.equal(form.classList.contains("ghg-leaving"), false);
 });

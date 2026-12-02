@@ -52,7 +52,7 @@ export class DomPages implements Pages {
   }
 
   search(view: SearchPageView): void {
-    this.canvas.draw(resultsPage(view, this.canvas.searchForm()));
+    this.canvas.draw(resultsPage(view));
   }
 
   notice(view: NoticeView): void {

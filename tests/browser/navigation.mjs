@@ -5,12 +5,12 @@
 // sets its title, says nothing and moves the focus to the anchor's element
 // or else to its h1; a link followed to another page, the browser's Back, a link to an
 // anchor of another page and one of the page shown, the skip link, a link of
-// the main, the link to the home page, searching again from the page of
+// the main, the link to the home page, Enter in the search box, searching again from the page of
 // search results and moving between two of them, each leave the focus, the title, the live region, the
-// address, the scroll and the search box as the rule says, and nothing of the
+// address and the scroll as the rule says, the search box in the shell, and nothing of the
 // page left in the main. Every page drawn is held to the rules of "Accessibility" in
 // the light and the dark colour scheme. A shell holding a front page puts it
-// back, and the search box with it, after other pages; a version's shell
+// back after other pages, the search box still in the shell; a version's shell
 // opens its lists in other versions, held to the same rules.
 //
 // Run from the repository's root, after cargo build and npm ci in script/,
@@ -155,33 +155,36 @@ try {
       await check(`the page at ${hash}`);
     }
 
-    // The search box: Enter with no result chosen opens the page of search results, its words in the field.
+    // The search box: Enter with no result chosen opens the page of search results, its words in the field, the search box left in the shell.
     const field = page.locator("input.ghg-search-field");
+    /** The page's heading, its search boxes, whether the one is in the shell before the main, and what is left of the page before. */
+    const searchShape = () =>
+      page.evaluate(() => ({
+        heading: document.querySelector("main h1")?.textContent ?? null,
+        boxes: document.querySelectorAll("form.ghg-search").length,
+        inShell: document.querySelector("form.ghg-search")?.nextElementSibling?.id === "ghg_main",
+        left: document.querySelectorAll(".ghg-leaving").length,
+      }));
     await field.fill("refund");
     await page.waitForTimeout(SETTLED);
+    // The focus never falls to the document while the page is drawn, which a screen reader announces.
+    await page.evaluate(() => {
+      window.ghgFocusLost = false;
+      document.addEventListener("focusout", () => setTimeout(() => (window.ghgFocusLost ||= document.activeElement === document.body)), true);
+    });
     await field.press("Enter");
     await page.waitForTimeout(SETTLED);
     expect(`${scheme}, the page of search results`, await seen(page), { hash: "#search?q=refund", heading: 'Results for "refund"', title: 'Results for "refund", Banking & <more>', focus: "h1" });
-    const inMain = await page.evaluate(() => document.querySelector("main form.ghg-search") !== null && document.querySelectorAll("form.ghg-search").length === 1);
-    if (!inMain) problems.push(`${scheme}: the page of search results does not hold the one search box in its main`);
+    if (await page.evaluate(() => window.ghgFocusLost)) problems.push(`${scheme}: Enter in the search box let the focus fall to the document`);
+    expect(`${scheme}, the search box of the page of search results`, await searchShape(), { heading: 'Results for "refund"', boxes: 1, inShell: true, left: 0 });
     await page.waitForFunction(() => document.querySelector(".ghg-search-groups h2") !== null);
     await check("the page of search results");
-    // Searching again from the page of search results keeps the search box in its main, seen.
+    // Searching again from the page of search results, then moving between two of them by the address and Back.
     await field.fill("card");
     await page.waitForTimeout(SETTLED);
     await field.press("Enter");
     await page.waitForTimeout(SETTLED);
-    const again = await page.evaluate(() => {
-      const form = document.querySelector("main form.ghg-search");
-      return {
-        heading: document.querySelector("main h1")?.textContent ?? null,
-        boxes: document.querySelectorAll("form.ghg-search").length,
-        boxSeen: form !== null && !form.classList.contains("ghg-leaving") && form.getBoundingClientRect().height > 1,
-        left: document.querySelectorAll(".ghg-leaving").length,
-      };
-    });
-    expect(`${scheme}, searching again from the page of search results`, again, { heading: 'Results for "card"', boxes: 1, boxSeen: true, left: 0 });
-    // From one page of search results to another by the address, the focus on the h1, then Back: the search box stays, seen.
+    expect(`${scheme}, searching again from the page of search results`, await searchShape(), { heading: 'Results for "card"', boxes: 1, inShell: true, left: 0 });
     for (const [to, heading] of [
       ["#search?q=refund", 'Results for "refund"'],
       [null, 'Results for "card"'],
@@ -192,21 +195,10 @@ try {
         await page.evaluate((hash) => (location.hash = hash), to);
       }
       await page.waitForTimeout(SETTLED);
-      const shown = await page.evaluate(() => {
-        const form = document.querySelector("main form.ghg-search");
-        return {
-          heading: document.querySelector("main h1")?.textContent ?? null,
-          boxes: document.querySelectorAll("form.ghg-search").length,
-          boxSeen: form !== null && !form.classList.contains("ghg-leaving") && form.getBoundingClientRect().height > 1,
-          left: document.querySelectorAll(".ghg-leaving").length,
-        };
-      });
-      expect(`${scheme}, ${to ?? "Back"} between pages of search results`, shown, { heading, boxes: 1, boxSeen: true, left: 0 });
+      expect(`${scheme}, ${to ?? "Back"} between pages of search results`, await searchShape(), { heading, boxes: 1, inShell: true, left: 0 });
     }
     await page.evaluate(() => (location.hash = "#billing/"));
     await page.waitForTimeout(SETTLED);
-    const back = await page.evaluate(() => document.querySelector("form.ghg-search")?.nextElementSibling?.id);
-    if (back !== "ghg_main") problems.push(`${scheme}: the search box is not put back before the main`);
 
     // A link of the main followed: once the page is drawn, nothing of the page left is in the main.
     await page.click('main a[href="#billing/refunds"]');
@@ -235,7 +227,7 @@ try {
     await context.close();
   }
 
-  // A shell holding a front page puts it back after other pages, as it arrived, the search box back in its place.
+  // A shell holding a front page puts it back after other pages, as it arrived, the search box still in the shell.
   const page = await browser.newPage();
   page.on("pageerror", (error) => problems.push(`the front page's shell: the script threw: ${error.message}`));
   await page.goto(`${frontPageSite.address}index.html#`);

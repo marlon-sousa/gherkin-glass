@@ -453,13 +453,6 @@ figcaption {
   box-sizing: border-box;
 }
 
-/* On the page of search results, the search box is in the content's column, under its heading. */
-.ghg-search-heading + .ghg-search {
-  max-width: none;
-  margin: 0;
-  padding: 0;
-}
-
 /* No margin while it is empty, until the reader searches, so that it takes no room. */
 .ghg-search-status {
   margin: 0;

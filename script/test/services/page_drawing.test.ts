@@ -143,8 +143,8 @@ test("the page of step sentences is drawn with its title and breadcrumb", async 
   ]);
 });
 
-// Rules 216 and 217: the page of search results holds the shell's search box under its `h1`, until another page is drawn.
-test("the page of search results holds the search box, which another page puts back", async () => {
+// Rules 216 and 217: the page of search results leaves the shell's search box where it is, before the `main`.
+test("the page of search results leaves the search box in the shell", async () => {
   const document = emptyDocument();
   document.querySelector("main")!.before(Object.assign(document.createElement("form"), { className: "ghg-search" }));
   const draw = taggedDrawing(document);
@@ -156,9 +156,8 @@ test("the page of search results holds the search box, which another page puts b
   ]);
   assert.deepEqual(
     [...document.querySelector("main")!.children].map((element) => element.className),
-    ["ghg-search-heading", "ghg-search", "ghg-results-status", "ghg-search-groups"],
+    ["ghg-search-heading", "ghg-results-status", "ghg-search-groups"],
   );
-  await draw({ kind: "steps" });
   assert.equal(document.querySelector("form.ghg-search")!.nextElementSibling, document.querySelector("main"));
   assert.equal((await draw({ kind: "search", words: "" })).title, "Search results, Tagged suite");
 });
