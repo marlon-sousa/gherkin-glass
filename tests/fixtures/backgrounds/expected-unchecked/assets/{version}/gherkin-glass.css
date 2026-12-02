@@ -538,9 +538,6 @@ figcaption {
   display: flex;
 }
 
-/* The line between the tree and the content is the content's, which is as
-   tall as the page, where the tree, which sticks to the top of the window,
-   may be one line tall. */
 .ghg-tree {
   flex: 0 0 18rem;
   align-self: flex-start;
@@ -552,6 +549,7 @@ figcaption {
   padding: 1rem;
 }
 
+/* The tree, which sticks to the top of the window, may be one line tall. */
 .ghg-tree:not([hidden]) + .ghg-page {
   border-left: 1px solid var(--ghg-border);
 }

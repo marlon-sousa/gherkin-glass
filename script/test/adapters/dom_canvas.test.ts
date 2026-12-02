@@ -20,7 +20,6 @@ function shell(markup = SHELL): { readonly window: Window; readonly canvas: DomC
   return { window, canvas: DomCanvas.of(window.document as unknown as Document)! };
 }
 
-// Rule 240: the main is busy while drawn, and the title is said in the live region.
 /** An element of `window`'s document named by `tag`, holding `text`, as a node to draw. */
 function element(window: Window, tag: string, text = ""): Node {
   const made = window.document.createElement(tag);
@@ -28,6 +27,7 @@ function element(window: Window, tag: string, text = ""): Node {
   return made as unknown as Node;
 }
 
+// Rule 240: the main is busy while drawn, and the title is said in the live region.
 test("the main is marked busy while drawn, and words are said in the live region", () => {
   const { window, canvas } = shell();
   canvas.setBusy(false);
