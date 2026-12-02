@@ -1,5 +1,6 @@
 //! Adapter: the change watcher port over the file system, with notify and its full debouncer.
 
+use std::env::consts::OS;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -151,7 +152,7 @@ impl DebounceEventHandler for Reporter {
 impl Reporter {
     fn changed<'a>(&self, events: impl Iterator<Item = &'a Event>) -> Vec<PathBuf> {
         let mut paths: Vec<PathBuf> = events
-            .filter(|event| is_change(event, cfg!(windows)))
+            .filter(|event| is_change(event, OS))
             .flat_map(|event| &event.paths)
             .flat_map(|path| self.given(path))
             .collect();
@@ -167,15 +168,14 @@ impl Reporter {
     }
 }
 
-/// Opening or reading a file is not changing it, and every build reads them all. Nor, on Windows,
-/// is the change Windows 11 reports of a folder when a file is made in it, which notify 8.2.2
-/// gives as `ModifyKind::Any`: a folder is reported only where a folder watched with its
-/// subfolders holds it, so what changed in it is reported at its own path. Elsewhere that kind
-/// counts, since notify's kqueue backend gives it for a subfolder made or removed.
-fn is_change(event: &Event, on_windows: bool) -> bool {
+/// Opening or reading a file is not changing it, nor, on the system `os` names when it is
+/// `windows`, a folder modified in no given way, which Windows 11, through notify 8.2.2, reports
+/// both for a file made in it, reported again at the file's own path, and for its own permissions
+/// or attributes changed.
+fn is_change(event: &Event, os: &str) -> bool {
     match event.kind {
         EventKind::Access(_) => false,
-        EventKind::Modify(ModifyKind::Any) if on_windows => {
+        EventKind::Modify(ModifyKind::Any) if os == "windows" => {
             !event.paths.iter().all(|path| path.is_dir())
         }
         _ => true,
@@ -266,18 +266,20 @@ mod tests {
         );
     }
 
+    // Rule 65: on Windows, a folder's own permissions or attributes changed rebuild nothing.
     #[rstest]
-    #[case::on_windows(true, false)]
-    #[case::elsewhere(false, true)]
+    #[case::on_windows("windows", false)]
+    #[case::on_linux("linux", true)]
+    #[case::on_macos("macos", true)]
     fn a_folder_modified_in_no_given_way_counts_only_off_windows(
-        #[case] on_windows: bool,
+        #[case] os: &str,
         #[case] counts: bool,
     ) {
         let modified =
             |path: PathBuf| Event::new(EventKind::Modify(ModifyKind::Any)).add_path(path);
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-        assert_eq!(is_change(&modified(root.join("src")), on_windows), counts);
-        assert!(is_change(&modified(root.join("Cargo.toml")), on_windows));
+        assert_eq!(is_change(&modified(root.join("src")), os), counts);
+        assert!(is_change(&modified(root.join("Cargo.toml")), os));
     }
 
     #[test]
