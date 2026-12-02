@@ -31,12 +31,16 @@ export class DomPage implements Page {
   private readonly found: DomBlock[] = [];
   private readonly byElement = new Map<Element, DomBlock>();
 
-  /** `root` holds the blocks, the document's or a drawn page's `main`. */
+  /** `root` holds the blocks, the document's or a drawn page's `main`, but for the elements `left` says the page left. */
   constructor(
     private readonly document: Document,
     root: ParentNode = document,
+    left: (element: Element) => boolean = () => false,
   ) {
     for (const element of root.querySelectorAll(".ghg-block")) {
+      if (left(element)) {
+        continue;
+      }
       // An item of an outline's list of examples holds its button itself, with no heading.
       const heading = element.querySelector<HTMLElement>(":scope > :is(h2, h3, h4, h5)") ?? element;
       const button = heading.querySelector<HTMLButtonElement>(":scope > button.ghg-toggle");
@@ -52,6 +56,9 @@ export class DomPage implements Page {
     }
     // A folder page's features, each known by its link's address.
     for (const element of root.querySelectorAll(".ghg-feature")) {
+      if (left(element)) {
+        continue;
+      }
       const link = element.querySelector<HTMLAnchorElement>(":scope > a[href]");
       const button = element.querySelector<HTMLButtonElement>(":scope > button.ghg-toggle");
       const content = element.querySelector<HTMLElement>(":scope > .ghg-content");

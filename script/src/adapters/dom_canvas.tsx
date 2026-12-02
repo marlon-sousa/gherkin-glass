@@ -15,8 +15,12 @@ export class DomCanvas implements Canvas {
   private readonly searchBox: { readonly form: HTMLElement; readonly parent: Node; readonly before: Node | null } | null;
   /** The link the reader last followed, until a page drawn for it asks where the reader was. */
   private followed: Element | null = null;
-  /** What the focus waits on while a page reached from the `main` is drawn, when it is there. */
-  private hold: HTMLElement | null = null;
+  /** Whether the next page drawn keeps what the `main` held until the focus is released. */
+  private holding = false;
+  /** What the `main` held before the page drawn last, kept unseen while the focus may still be in it. */
+  private leaving: Element[] = [];
+  /** The search box, when the page drawn last does not hold it and the focus was in it, kept unseen in the `main` until it goes back to the shell. */
+  private returning: HTMLElement | null = null;
 
   private constructor(
     private readonly document: Document,
@@ -64,17 +68,25 @@ export class DomCanvas implements Canvas {
   }
 
   holdFocus(): void {
-    this.releaseFocus();
-    // Spaces that do not collapse, which NVDA 2026.3.1 in Chrome 158 reads as silence.
-    const [hold] = drawn(this.document, <span class="ghg-focus-hold" tabindex="-1">{"\u00a0".repeat(3)}</span>);
-    this.hold = hold as HTMLElement;
-    this.main.before(this.hold);
-    this.hold.focus({ preventScroll: true });
+    // A page drawn while the focus is still in what the page before kept keeps that too.
+    const focused = this.document.activeElement;
+    if (focused === null || !this.isLeaving(focused)) {
+      this.releaseFocus();
+    }
+    this.holding = true;
   }
 
   releaseFocus(): void {
-    this.hold?.remove();
-    this.hold = null;
+    this.holding = false;
+    for (const element of this.leaving) {
+      element.remove();
+    }
+    this.leaving = [];
+    if (this.returning !== null && this.searchBox !== null) {
+      this.returning.classList.remove("ghg-leaving");
+      this.searchBox.parent.insertBefore(this.returning, this.searchBox.before);
+    }
+    this.returning = null;
   }
 
   setLanguage(lang: string): void {
@@ -115,8 +127,8 @@ export class DomCanvas implements Canvas {
   }
 
   focusHeading(): void {
-    const heading = this.main.querySelector<HTMLElement>("h1");
-    if (heading !== null) {
+    const heading = [...this.main.querySelectorAll<HTMLElement>("h1")].find((element) => !this.isLeaving(element));
+    if (heading !== undefined) {
       takeFocus(heading);
       // NVDA 2026.3.1 in Chrome 158 may move its own cursor to the top of the page when the window scrolls.
       if (this.document.defaultView !== null && this.document.defaultView.scrollY !== 0) {
@@ -127,7 +139,7 @@ export class DomCanvas implements Canvas {
 
   focusElement(id: string): boolean {
     const element = this.document.getElementById(id);
-    if (element === null) {
+    if (element === null || this.isLeaving(element)) {
       return false;
     }
     focusAndShow(element);
@@ -155,14 +167,53 @@ export class DomCanvas implements Canvas {
     return this.searchBox?.form ?? null;
   }
 
-  /** Puts what `page` draws in the `main` in place of what it held, the search box back in its place in the shell unless `page` holds it. */
+  /** Whether `node` is in what the `main` held before the page drawn last, which `holdFocus` kept, the search box waiting to go back to the shell included. */
+  isLeaving(node: Node): boolean {
+    return this.leaving.some((element) => element.contains(node)) || (this.returning?.contains(node) ?? false);
+  }
+
+  /** Puts what `page` draws in the `main` in place of what it held, the search box back in its place in the shell unless `page` holds it. After `holdFocus`, the page drawn goes first in the `main` and what it held stays after it, unseen, until `releaseFocus`; the search box, when the focus is in it, is not moved meanwhile. */
   draw(page: Child): void {
     const nodes = drawn(this.document, page);
-    const box = this.searchBox;
-    if (box !== null && !nodes.includes(box.form)) {
-      box.parent.insertBefore(box.form, box.before);
+    const search = this.searchBox;
+    const box = search?.form ?? null;
+    const holding = this.holding;
+    this.holding = false;
+    const held = box !== null && nodes.includes(box);
+    // The search box with the focus is not moved while the focus may still be in it.
+    const stays = holding && box !== null && this.main.contains(box) && box.contains(this.document.activeElement);
+    if (search !== null && box !== null && (held || !stays)) {
+      box.classList.remove("ghg-leaving");
+      this.returning = null;
+      if (!held && this.main.contains(box)) {
+        search.parent.insertBefore(box, search.before);
+      }
     }
-    this.main.replaceChildren(...nodes);
+    if (!holding) {
+      this.main.replaceChildren(...nodes);
+      return;
+    }
+    this.leaving = [...this.main.children].filter((element) => element !== box);
+    this.mark(this.leaving);
+    if (box !== null && held && stays) {
+      // The page drawn around the search box, which stays where it is, then what the `main` held after it.
+      const at = nodes.indexOf(box);
+      box.before(...nodes.slice(0, at));
+      box.after(...nodes.slice(at + 1));
+      this.main.append(...this.leaving);
+      return;
+    }
+    if (box !== null && stays) {
+      this.returning = box;
+      this.mark([box]);
+    }
+    this.main.prepend(...nodes);
+  }
+
+  private mark(elements: readonly Element[]): void {
+    for (const element of elements) {
+      element.classList.add("ghg-leaving");
+    }
   }
 }
 

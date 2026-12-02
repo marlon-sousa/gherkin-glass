@@ -4,9 +4,11 @@
 // tests/fixtures/versions/history, built and served: the shell opened at an address draws its page,
 // sets its title, says nothing and moves the focus to the anchor's element
 // or else to its h1; a link followed to another page, the browser's Back, a link to an
-// anchor of another page and one of the page shown, and the skip link, each
-// leave the focus, the title, the live region, the address and the scroll as
-// the rule says. Every page drawn is held to the rules of "Accessibility" in
+// anchor of another page and one of the page shown, the skip link, a link of
+// the main, the link to the home page, searching again from the page of
+// search results and moving between two of them, each leave the focus, the title, the live region, the
+// address, the scroll and the search box as the rule says, and nothing of the
+// page left in the main. Every page drawn is held to the rules of "Accessibility" in
 // the light and the dark colour scheme. A shell holding a front page puts it
 // back, and the search box with it, after other pages; a version's shell
 // opens its lists in other versions, held to the same rules.
@@ -164,10 +166,62 @@ try {
     if (!inMain) problems.push(`${scheme}: the page of search results does not hold the one search box in its main`);
     await page.waitForFunction(() => document.querySelector(".ghg-search-groups h2") !== null);
     await check("the page of search results");
+    // Searching again from the page of search results keeps the search box in its main, seen.
+    await field.fill("card");
+    await page.waitForTimeout(SETTLED);
+    await field.press("Enter");
+    await page.waitForTimeout(SETTLED);
+    const again = await page.evaluate(() => {
+      const form = document.querySelector("main form.ghg-search");
+      return {
+        heading: document.querySelector("main h1")?.textContent ?? null,
+        boxes: document.querySelectorAll("form.ghg-search").length,
+        boxSeen: form !== null && !form.classList.contains("ghg-leaving") && form.getBoundingClientRect().height > 1,
+        left: document.querySelectorAll(".ghg-leaving").length,
+      };
+    });
+    expect(`${scheme}, searching again from the page of search results`, again, { heading: 'Results for "card"', boxes: 1, boxSeen: true, left: 0 });
+    // From one page of search results to another by the address, the focus on the h1, then Back: the search box stays, seen.
+    for (const [to, heading] of [
+      ["#search?q=refund", 'Results for "refund"'],
+      [null, 'Results for "card"'],
+    ]) {
+      if (to === null) {
+        await page.goBack();
+      } else {
+        await page.evaluate((hash) => (location.hash = hash), to);
+      }
+      await page.waitForTimeout(SETTLED);
+      const shown = await page.evaluate(() => {
+        const form = document.querySelector("main form.ghg-search");
+        return {
+          heading: document.querySelector("main h1")?.textContent ?? null,
+          boxes: document.querySelectorAll("form.ghg-search").length,
+          boxSeen: form !== null && !form.classList.contains("ghg-leaving") && form.getBoundingClientRect().height > 1,
+          left: document.querySelectorAll(".ghg-leaving").length,
+        };
+      });
+      expect(`${scheme}, ${to ?? "Back"} between pages of search results`, shown, { heading, boxes: 1, boxSeen: true, left: 0 });
+    }
     await page.evaluate(() => (location.hash = "#billing/"));
     await page.waitForTimeout(SETTLED);
     const back = await page.evaluate(() => document.querySelector("form.ghg-search")?.nextElementSibling?.id);
     if (back !== "ghg_main") problems.push(`${scheme}: the search box is not put back before the main`);
+
+    // A link of the main followed: once the page is drawn, nothing of the page left is in the main.
+    await page.click('main a[href="#billing/refunds"]');
+    await page.waitForTimeout(SETTLED);
+    expect(`${scheme}, a link of the main followed`, await seen(page), { heading: "Feature: Refunds & <returns>", focus: "h1", hash: "#billing/refunds" });
+    const left = await page.evaluate(() => document.querySelectorAll(".ghg-leaving").length);
+    if (left !== 0) problems.push(`${scheme}: ${left} elements of the page left are still in the main`);
+
+    // The link to the home page, written #, is followed by the script: the address keeps an empty #, in one new entry of the history.
+    const entries = await page.evaluate(() => history.length);
+    await page.click('nav.ghg-breadcrumb a[href="#"]');
+    await page.waitForTimeout(SETTLED);
+    expect(`${scheme}, the link to the home page`, await seen(page), { heading: "Banking & <more>", focus: "h1", said: "Banking & <more>", atTop: true });
+    const home = await page.evaluate(() => ({ address: location.href.endsWith("index.html#"), entries: history.length }));
+    expect(`${scheme}, the link to the home page`, home, { address: true, entries: entries + 1 });
 
     // A version's feature page: its lists in other versions open, and are held to the rules.
     await page.goto(`${versionSite.address}v2.0.0/index.html#refunds`);

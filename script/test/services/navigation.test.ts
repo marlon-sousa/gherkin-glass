@@ -129,8 +129,8 @@ test("a page whose data cannot be fetched draws the paragraph that says so", asy
   assert.equal(shell.failures, 1);
 });
 
-// Rule 240: a reader in the main, which drawing replaces, waits on a silent element outside it, removed once the focus has left it.
-test("a page reached from the main holds the focus outside it, released after the focus has moved on", async () => {
+// Rule 240: a reader in the main, which drawing replaces, keeps what it held until the focus has left it.
+test("a page reached from the main keeps what the main held, released after the focus has moved on", async () => {
   const shell = await open("");
   shell.canvas.done.length = 0;
   shell.canvas.focusInMain = true;
@@ -154,8 +154,8 @@ test("a page reached from another that cannot be loaded moves the focus to the m
   assert.deepEqual(shell.canvas.done, ["busy true", "failure This page could not be loaded.", "busy false", "focus main"]);
 });
 
-// Rules 240 and 243: a reader in the main who reaches a page that cannot be loaded leaves the silent element for the main.
-test("a page reached from the main that cannot be loaded moves the focus to the main and removes the silent element", async () => {
+// Rules 240 and 243: a reader in the main who reaches a page that cannot be loaded moves to the main, and what it held is removed.
+test("a page reached from the main that cannot be loaded moves the focus to the main and removes what the main held", async () => {
   const shell = await open("", [], (page) => page.kind === "feature");
   shell.canvas.done.length = 0;
   shell.canvas.focusInMain = true;
@@ -164,7 +164,7 @@ test("a page reached from the main that cannot be loaded moves the focus to the 
   assert.deepEqual(shell.canvas.done, ["hold focus", "busy true", "failure This page could not be loaded.", "busy false", "focus main", "release focus"]);
 });
 
-// Rule 240: an anchor of the page just drawn, followed before the focus has moved to it, first finishes what the page waited for, the silent element released only after the wait.
+// Rule 240: an anchor of the page just drawn, followed before the focus has moved to it, first finishes what the page waited for, what the main held released only after the wait.
 test("an anchor of the page shown, followed while it waits, finishes the page, then focuses the anchor", async () => {
   const shell = await open("", ["background"]);
   shell.canvas.focusInMain = true;

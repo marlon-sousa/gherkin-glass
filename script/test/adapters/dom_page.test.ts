@@ -221,3 +221,12 @@ test("a folder page's feature shows its contents by its button, remembered under
   const again = openFolder(kept);
   assert.equal(again.document.querySelector(".ghg-feature > button")!.getAttribute("aria-expanded"), "true");
 });
+
+// Rule 240: the blocks and features of what the main held before the page drawn, kept until the focus has left it, are not the page's.
+test("the blocks and features the page left are not found", () => {
+  const window = openFolder(new Map());
+  const document = window.document as unknown as Document;
+  const main = document.querySelector("main")!;
+  assert.equal(new DomPage(document, main, () => false).blocks().length, 1);
+  assert.deepEqual(new DomPage(document, main, (element) => main.contains(element)).blocks(), []);
+});

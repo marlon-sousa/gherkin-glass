@@ -18,7 +18,7 @@ export class DomDrawnPage implements DrawnPage {
   ) {}
 
   blocks(): Page {
-    return new DomPage(this.document, this.canvas.main);
+    return new DomPage(this.document, this.canvas.main, (element) => this.canvas.isLeaving(element));
   }
 
   backgrounds(): Backgrounds | null {

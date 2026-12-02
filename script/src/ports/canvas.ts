@@ -9,9 +9,9 @@ export interface Canvas {
   focusMain(): void;
   /** Whether the focus, or the link the reader last followed, is in the `main`, which drawing a page replaces; asked once for each page drawn. */
   readerInMain(): boolean;
-  /** Moves the focus to an element just before the `main`, never seen, that a screen reader says nothing of. */
+  /** Keeps what the `main` holds, and the focus with it when it is there, through the next page drawn, after that page and never seen, so that the element with the focus does not disappear before the focus moves. */
   holdFocus(): void;
-  /** Removes the element of `holdFocus`, if it is there. */
+  /** Removes what `holdFocus` kept, if anything. */
   releaseFocus(): void;
   setLanguage(lang: string): void;
   /** Draws the breadcrumb of the page's frame. */
