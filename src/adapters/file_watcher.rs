@@ -282,21 +282,20 @@ mod tests {
         assert!(is_change(&modified(root.join("Cargo.toml")), os));
     }
 
-    #[test]
-    fn a_folder_s_name_made_or_metadata_changed_is_reported() {
+    #[rstest]
+    #[case::renamed(EventKind::Modify(ModifyKind::Name(RenameMode::To)))]
+    #[case::made(EventKind::Create(CreateKind::Folder))]
+    // notify 8.2.2's inotify backend reports a folder's permissions changed as its metadata.
+    #[case::metadata_changed(EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)))]
+    fn a_folder_s_name_made_or_metadata_changed_is_reported(#[case] kind: EventKind) {
         let root = env!("CARGO_MANIFEST_DIR");
         let reporter = Reporter {
             places: vec![folder("here", root)],
             tell: Box::new(drop),
         };
-        let inside = Path::new(root).join("src");
-        let event = |kind| Event::new(kind).add_path(inside.clone());
-        let renamed = event(EventKind::Modify(ModifyKind::Name(RenameMode::To)));
-        let made = event(EventKind::Create(CreateKind::Folder));
-        // Such as a folder's permissions changed, on Linux.
-        let allowed = event(EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)));
+        let changed = Event::new(kind).add_path(Path::new(root).join("src"));
         assert_eq!(
-            reporter.changed([&renamed, &made, &allowed].into_iter()),
+            reporter.changed([&changed].into_iter()),
             [Path::new("here").join("src")]
         );
     }
