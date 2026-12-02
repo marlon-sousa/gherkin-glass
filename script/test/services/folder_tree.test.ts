@@ -9,9 +9,14 @@ import type { FocusPlace, TreeItem, TreeSwitch, TreeView } from "../../src/ports
 import type { WindowWidth } from "../../src/ports/width.ts";
 
 const ITEMS: TreeItem[] = [
-  { text: "Home", address: "index.html" },
-  { text: "a", address: "a/index.html", items: [{ text: "F", address: "a/f.html", items: [{ text: "S", address: "a/f.html#s" }] }] },
-  { text: "b", address: "b/index.html", items: [{ text: "G", address: "b/g.html" }] },
+  {
+    text: "Home",
+    address: "index.html",
+    items: [
+      { text: "a", address: "a/index.html", items: [{ text: "F", address: "a/f.html", items: [{ text: "S", address: "a/f.html#s" }] }] },
+      { text: "b", address: "b/index.html", items: [{ text: "G", address: "b/g.html" }] },
+    ],
+  },
 ];
 
 class FakeSwitch implements TreeSwitch {
@@ -120,7 +125,7 @@ test("the path to the current page is expanded, with remembered items, and every
   ]);
   const toggle = new FakeSwitch(true);
   const view = new FakeView();
-  startTree(ITEMS, toggle, view, new FakeWidth(false), memory(kept), "/site/", ["a/f.html", "a/index.html"]);
+  startTree(ITEMS, toggle, view, new FakeWidth(false), memory(kept), "/site/", ["a/f.html", "a/index.html", "index.html"]);
   assert.equal(view.current, "a/f.html");
   assert.deepEqual(view.expanded, ["a/index.html", "a/f.html", "b/index.html"]);
   assert.equal(toggle.shown, true);
@@ -129,6 +134,16 @@ test("the path to the current page is expanded, with remembered items, and every
   toggle.change(false);
   assert.equal(toggle.shown, false);
   assert.equal(kept.get("gherkin-glass:/site/ tree"), "hidden");
+});
+
+// Rule 90: the root starts collapsed, though the current page is inside it, unless the reader expanded it.
+test("the root starts collapsed on the path to the current page, unless the reader expanded it before", () => {
+  const view = new FakeView();
+  buildTree(view, memory(new Map()), "/", ITEMS, ["b/g.html", "b/index.html", "index.html"]);
+  assert.deepEqual(view.expanded, ["b/index.html", "b/g.html"]);
+  const expandedBefore = new FakeView();
+  buildTree(expandedBefore, memory(new Map([["gherkin-glass:/ tree index.html", "expanded"]])), "/", ITEMS, ["index.html"]);
+  assert.deepEqual(expandedBefore.expanded, ["index.html"]);
 });
 
 test("a narrow window starts with the tree hidden, whatever the checkbox says, and its button shows and hides it", () => {

@@ -21,6 +21,13 @@ function shell(markup = SHELL): { readonly window: Window; readonly canvas: DomC
 }
 
 // Rule 240: the main is busy while drawn, and the title is said in the live region.
+/** An element of `window`'s document named by `tag`, holding `text`, as a node to draw. */
+function element(window: Window, tag: string, text = ""): Node {
+  const made = window.document.createElement(tag);
+  made.textContent = text;
+  return made as unknown as Node;
+}
+
 test("the main is marked busy while drawn, and words are said in the live region", () => {
   const { window, canvas } = shell();
   canvas.setBusy(false);
@@ -57,9 +64,8 @@ test("what the main held stays, with the focus, after the page drawn until relea
   const link = main.querySelector("a") as unknown as HTMLElement;
   link.focus();
   canvas.holdFocus();
-  const page = window.document.createElement("h1");
-  page.textContent = "New page";
-  canvas.draw([page as unknown as Node]);
+  const page = element(window, "h1", "New page");
+  canvas.draw([page]);
   assert.deepEqual(
     [...main.children].map((element) => `${element.tagName} ${element.className}`),
     ["H1 ", "H1 ghg-leaving", "UL ghg-leaving"],
@@ -72,7 +78,7 @@ test("what the main held stays, with the focus, after the page drawn until relea
   canvas.releaseFocus();
   assert.deepEqual([...main.children].map((element) => element.textContent), ["New page"]);
   // Without holdFocus, the page drawn replaces what the main held.
-  canvas.draw([window.document.createElement("p") as unknown as Node]);
+  canvas.draw([element(window, "p")]);
   assert.deepEqual([...main.children].map((element) => element.tagName), ["P"]);
 });
 
@@ -125,13 +131,6 @@ test("the front page is put back as it arrived, each time a fresh copy", () => {
   canvas.restoreFrontPage();
   assert.notEqual(main.querySelector("button"), first);
 });
-
-/** An element of `window`'s document named by `tag`, holding `text`, as a node to draw. */
-function element(window: Window, tag: string, text = ""): Node {
-  const made = window.document.createElement(tag);
-  made.textContent = text;
-  return made as unknown as Node;
-}
 
 // Rule 240: a page drawn while the focus is still in what the page before kept keeps that too, until released.
 test("what a page kept stays while the focus is in it, when another page is drawn", () => {
