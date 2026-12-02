@@ -536,18 +536,24 @@ figcaption {
    48em, the width script/src/policies/tree_state.ts's NARROW names too. */
 .ghg-layout {
   display: flex;
-  align-items: flex-start;
 }
 
+/* The line between the tree and the content is the content's, which is as
+   tall as the page, where the tree, which sticks to the top of the window,
+   may be one line tall. */
 .ghg-tree {
   flex: 0 0 18rem;
+  align-self: flex-start;
   box-sizing: border-box;
   position: sticky;
   top: 0;
   max-height: 100vh;
   overflow: auto;
   padding: 1rem;
-  border-right: 1px solid var(--ghg-border);
+}
+
+.ghg-tree:not([hidden]) + .ghg-page {
+  border-left: 1px solid var(--ghg-border);
 }
 
 .ghg-tree[hidden] {
@@ -587,8 +593,11 @@ figcaption {
   .ghg-tree {
     position: static;
     max-height: none;
-    border-right: none;
     border-bottom: 1px solid var(--ghg-border);
+  }
+
+  .ghg-tree:not([hidden]) + .ghg-page {
+    border-left: none;
   }
 }
 
