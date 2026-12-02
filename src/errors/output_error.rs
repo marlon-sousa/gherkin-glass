@@ -265,4 +265,20 @@ mod tests {
         let path = path.replace('/', MAIN_SEPARATOR_STR);
         assert_eq!(said(target, kind), format!("{path}: {message}"));
     }
+
+    // Rule 38: an output folder given with a separator at its end gets no second one.
+    #[test]
+    fn an_output_folder_ending_in_a_separator_is_joined_with_no_second_one() {
+        let error = OutputError {
+            output: PathBuf::from(format!("site{MAIN_SEPARATOR_STR}out{MAIN_SEPARATOR_STR}")),
+            target: BuildTarget::Site,
+            kind: OutputErrorKind::NotSafe {
+                found: "docs/notes.txt".into(),
+            },
+        };
+        assert_eq!(
+            error.problem().path,
+            ["site", "out", "docs", "notes.txt"].join(MAIN_SEPARATOR_STR)
+        );
+    }
 }
