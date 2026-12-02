@@ -81,6 +81,13 @@ test("a page with a background no scenario starts with has the checkbox disabled
   assert.equal(DomBackgrounds.of(window.document as unknown as Document), null);
 });
 
+// Rule 240: what the `main` keeps of the page left is not the new page's.
+test("a checkbox the page left still holds is not the page's", () => {
+  const window = drawnShell("backgrounds/both.html", "https://example.com/site/both.html");
+  const document = window.document as unknown as Document;
+  assert.equal(DomBackgrounds.of(document, (element) => element.matches("input.ghg-inline-backgrounds")), null);
+});
+
 test("each background inside a scenario is a block one level below the scenario, headed by where its steps come from", () => {
   const window = open("", "both.html");
   const headings = [...window.document.querySelectorAll(".ghg-background-in-scenario > :is(h3, h4)")].map((heading) => {

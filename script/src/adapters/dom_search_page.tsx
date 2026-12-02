@@ -5,12 +5,13 @@ import type { Child, Markup } from "./jsx/jsx_runtime.ts";
 import type { ListedResult, PageWords, Part, ResultGroup, Run, SearchPage } from "../ports/search_page.ts";
 
 export class DomSearchPage implements SearchPage {
-  /** Null when the page is not the page of search results, or not the whole of one; `searched` is the words of the shell's address. */
-  static find(document: Document, searched: string): DomSearchPage | null {
-    const heading = document.querySelector<HTMLElement>("h1.ghg-search-heading");
-    const field = document.querySelector<HTMLInputElement>("form.ghg-search input.ghg-search-field");
-    const status = document.querySelector<HTMLElement>(".ghg-results-status");
-    const groups = document.querySelector<HTMLElement>(".ghg-search-groups");
+  /** Null when the page is not the page of search results, or not the whole of one, but for the elements `left` says the page left; `searched` is the words of the shell's address. */
+  static find(document: Document, searched: string, left: (element: Element) => boolean = () => false): DomSearchPage | null {
+    const shown = <T extends Element>(selector: string): T | undefined => [...document.querySelectorAll<T>(selector)].find((element) => !left(element));
+    const heading = shown<HTMLElement>("h1.ghg-search-heading");
+    const field = shown<HTMLInputElement>("form.ghg-search input.ghg-search-field");
+    const status = shown<HTMLElement>(".ghg-results-status");
+    const groups = shown<HTMLElement>(".ghg-search-groups");
     if (heading && field && status && groups) {
       return new DomSearchPage(document, heading, field, status, groups, searched);
     }

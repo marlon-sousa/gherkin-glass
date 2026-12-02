@@ -12,24 +12,27 @@ import type { Page } from "../ports/page.ts";
 import type { SearchPage } from "../ports/search_page.ts";
 
 export class DomDrawnPage implements DrawnPage {
+  /** Whether an element is in what the `main` keeps of the page left, which is not this page's. */
+  private readonly left = (element: Element): boolean => this.canvas.isLeaving(element);
+
   constructor(
     private readonly document: Document,
     private readonly canvas: DomCanvas,
   ) {}
 
   blocks(): Page {
-    return new DomPage(this.document, this.canvas.main, (element) => this.canvas.isLeaving(element));
+    return new DomPage(this.document, this.canvas.main, this.left);
   }
 
   backgrounds(): Backgrounds | null {
-    return DomBackgrounds.of(this.document);
+    return DomBackgrounds.of(this.document, this.left);
   }
 
   noteDialog(): NoteDialog | null {
-    return DomNoteDialog.of(this.document);
+    return DomNoteDialog.of(this.document, this.left);
   }
 
   searchPage(searched: string): SearchPage | null {
-    return DomSearchPage.find(this.document, searched);
+    return DomSearchPage.find(this.document, searched, this.left);
   }
 }

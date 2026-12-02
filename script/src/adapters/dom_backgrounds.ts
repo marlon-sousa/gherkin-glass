@@ -8,9 +8,9 @@ export class DomBackgrounds implements Backgrounds {
     private readonly checkbox: HTMLInputElement,
   ) {}
 
-  /** Null on a page without the checkbox, where no scenario starts with a background's steps. */
-  static of(document: Document): DomBackgrounds | null {
-    const checkbox = document.querySelector<HTMLInputElement>("input.ghg-inline-backgrounds");
+  /** Null on a page without the checkbox, where no scenario starts with a background's steps, but for the elements `left` says the page left. */
+  static of(document: Document, left: (element: Element) => boolean = () => false): DomBackgrounds | null {
+    const checkbox = [...document.querySelectorAll<HTMLInputElement>("input.ghg-inline-backgrounds")].find((element) => !left(element));
     return checkbox ? new DomBackgrounds(document, checkbox) : null;
   }
 

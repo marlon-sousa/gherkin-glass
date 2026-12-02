@@ -39,6 +39,13 @@ test("a page is found only where the page of search results is", () => {
   assert.equal(DomSearchPage.find(window.document as unknown as Document, ""), null);
 });
 
+// Rule 240: what the `main` keeps of the page left is not the new page's.
+test("a page of search results the page left still holds is not the page's", () => {
+  const window = drawnShell("pages/search.html", "https://example.com/site/#search?q=refund");
+  const document = window.document as unknown as Document;
+  assert.equal(DomSearchPage.find(document, "refund", (element) => element.matches("h1")), null);
+});
+
 test("the words of the address fill the field, the heading and the title", async () => {
   const page = await open("refund full");
   assert.equal(page.field.value, "refund full");

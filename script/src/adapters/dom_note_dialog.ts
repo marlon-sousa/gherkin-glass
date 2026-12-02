@@ -8,10 +8,11 @@ export class DomNoteDialog implements NoteDialog {
     private readonly openers: HTMLButtonElement[],
   ) {}
 
-  /** Null on a page without the dialog, where no block's file writes another keyword. */
-  static of(document: Document): DomNoteDialog | null {
-    const dialog = document.querySelector<HTMLDialogElement>("dialog#ghg_note_dialog");
-    return dialog ? new DomNoteDialog(dialog, [...document.querySelectorAll<HTMLButtonElement>("button.ghg-note-opener")]) : null;
+  /** Null on a page without the dialog, where no block's file writes another keyword, but for the elements `left` says the page left. */
+  static of(document: Document, left: (element: Element) => boolean = () => false): DomNoteDialog | null {
+    const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog#ghg_note_dialog")].find((element) => !left(element));
+    const openers = [...document.querySelectorAll<HTMLButtonElement>("button.ghg-note-opener")].filter((element) => !left(element));
+    return dialog ? new DomNoteDialog(dialog, openers) : null;
   }
 
   onOpen(handler: (opener: Opener) => void): void {
