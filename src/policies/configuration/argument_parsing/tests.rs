@@ -1,3 +1,4 @@
+mod help;
 mod key_option_mistakes;
 mod key_options;
 mod mistakes;
@@ -61,23 +62,6 @@ fn building_options() -> BTreeSet<String> {
 
 fn is_every_command_s(long: &str) -> bool {
     ["help", "version"].contains(&long)
-}
-
-// Rule 18.
-#[test]
-fn the_help_names_every_option() {
-    let help = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/messages/en/gherkin-glass.ftl"
-    ));
-    for option in long_options("build") {
-        let with_a_value = format!("  --{option} <");
-        let without = format!("  --{option}:");
-        assert!(
-            help.contains(&with_a_value) || help.contains(&without),
-            "the help names --{option}"
-        );
-    }
 }
 
 #[test]
@@ -171,14 +155,21 @@ fn build_takes_its_message_format(#[case] arguments: &[&str], #[case] format: Me
 
 // Rule 18.
 #[rstest]
-#[case::help(&["--help"], Invocation::Help)]
-#[case::h(&["-h"], Invocation::Help)]
-#[case::help_after_build(&["build", "--help"], Invocation::Help)]
-#[case::help_after_options(&["serve", "--input", "x", "-h"], Invocation::Help)]
+#[case::help(&["--help"], Invocation::Help(CommandName::Ghg))]
+#[case::h(&["-h"], Invocation::Help(CommandName::Ghg))]
+#[case::help_before_build(&["--help", "build"], Invocation::Help(CommandName::Ghg))]
+#[case::help_after_build(&["build", "--help"], Invocation::Help(CommandName::Build))]
+#[case::help_after_options(&["serve", "--input", "x", "-h"], Invocation::Help(CommandName::Serve))]
+#[case::help_after_version(&["version", "--help"], Invocation::Help(CommandName::Version))]
+#[case::help_after_version_add(&["version", "add", "v1", "-h"], Invocation::Help(CommandName::VersionAdd))]
+#[case::help_after_version_remove(&["version", "remove", "--help"], Invocation::Help(CommandName::VersionRemove))]
+#[case::help_after_preview(&["preview", "-h"], Invocation::Help(CommandName::Preview))]
+#[case::help_after_preview_add(&["preview", "add", "--help"], Invocation::Help(CommandName::PreviewAdd))]
+#[case::help_after_preview_remove(&["preview", "remove", "pr-1", "--help"], Invocation::Help(CommandName::PreviewRemove))]
 #[case::version(&["--version"], Invocation::Version)]
 #[case::v(&["-V"], Invocation::Version)]
 #[case::version_after_build(&["build", "-V"], Invocation::Version)]
-#[case::the_first_of_both(&["-hV"], Invocation::Help)]
+#[case::the_first_of_both(&["-hV"], Invocation::Help(CommandName::Ghg))]
 fn help_and_version_answer_wherever_they_are(
     #[case] arguments: &[&str],
     #[case] invocation: Invocation,

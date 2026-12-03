@@ -79,7 +79,7 @@ fn build_without_a_title_hints_how_to_give_one() {
 
 #[test]
 fn help_lists_the_commands_and_options() {
-    for arguments in [&["--help"][..], &["-h"], &["build", "--help"]] {
+    for arguments in [&["--help"][..], &["-h"]] {
         let output = ghg(&fixture("default"), arguments);
         assert_eq!(output.status.code(), Some(0));
         assert_eq!(text(output.stderr), "");
@@ -99,6 +99,33 @@ fn help_lists_the_commands_and_options() {
             assert!(help.contains(expected), "{expected:?} in:\n{help}");
         }
     }
+}
+
+// Rule 18: --help after a command prints that command's own help.
+#[test]
+fn help_after_a_command_lists_its_own_options_alone() {
+    let output = ghg(&fixture("default"), &["build", "--help"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(text(output.stderr), "");
+    let help = text(output.stdout);
+    assert!(help.starts_with("ghg build: "), "{help}");
+    assert!(help.contains("Usage: ghg build [options]"), "{help}");
+    assert!(help.contains("\n  --input <folder>: "), "{help}");
+    assert!(help.contains("\n  --message-format <format>: "), "{help}");
+    for absent in ["Commands:", "--host", "--watch", "version add <name>: "] {
+        assert!(!help.contains(absent), "{absent:?} not in:\n{help}");
+    }
+}
+
+// Rule 18: --help after ghg version names its subcommands.
+#[test]
+fn help_after_version_names_its_subcommands() {
+    let output = ghg(&fixture("default"), &["version", "--help"]);
+    assert_eq!(output.status.code(), Some(0));
+    let help = text(output.stdout);
+    assert!(help.contains("\n  add <name>: "), "{help}");
+    assert!(help.contains("\n  remove <name>: "), "{help}");
+    assert!(!help.contains("--input"), "{help}");
 }
 
 #[test]
