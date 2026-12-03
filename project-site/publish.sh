@@ -2,31 +2,20 @@
 # Adds one version of the project's site to the gh-pages branch, leaving every
 # other version as it was published. docs/BEHAVIOUR.md, "The project's own
 # site". Run from inside the repository's checkout, whose origin is GitHub,
-# with every tag fetched and ghg on the path.
+# with ghg on the path.
 #
 # Usage:
 #   project-site/publish.sh open <pages>
 #     Checks out the gh-pages branch into <pages>, a new git worktree,
 #     creating the branch, with only a .nojekyll file, when origin has none.
-#     When it holds a site of gherkin-glass 1, which ghg 2 refuses to add to,
-#     it empties it but for a new .nojekyll, and prints on standard output the
-#     versions that site held, one name a line, for rebuild to add again.
 #   project-site/publish.sh build <pages> <version> <input> <front page>
 #     Builds <version> from <input> with ghg version add straight into
 #     <pages>, keeping .nojekyll and .git, the worktree's own file.
-#   project-site/publish.sh rebuild <pages> <front page>
-#     For each version named on standard input, builds it into <pages> from
-#     the example suite and fixtures of its own tag, gathered by that tag's
-#     assemble-input.sh, and commits it as commit does. It fails, committing
-#     nothing more, at the first version that has no tag.
-#   project-site/publish.sh commit <pages> <version>
+#   project-site/publish.sh publish <pages> <version>
 #     After ghg has built <version> into <pages>, commits <version>/, the
 #     versions page, its ghg's folder of assets/ when it is new, the site's
-#     data/ and the marker. It fails, committing nothing, when anything else
-#     has changed.
-#   project-site/publish.sh publish <pages> <version>
-#     Commits <version> as commit does, then pushes gh-pages to origin, with
-#     every version committed before it.
+#     data/ and the marker, then pushes gh-pages to origin. It fails,
+#     committing and pushing nothing, when anything else has changed.
 
 set -euo pipefail
 
@@ -40,17 +29,8 @@ marker=ghg-site.json
 title="gherkin-glass examples"
 
 usage() {
-  echo "Usage: project-site/publish.sh open <pages> | build <pages> <version> <input> <front page> | rebuild <pages> <front page> | commit <pages> <version> | publish <pages> <version>" >&2
+  echo "Usage: project-site/publish.sh open <pages> | build <pages> <version> <input> <front page> | publish <pages> <version>" >&2
   exit 2
-}
-
-# Whether the output folder <folder> was marked by gherkin-glass 1: with the
-# marker of its versions, or with a site's marker that names no format of the
-# site's data, as docs/BEHAVIOUR.md, rule 256, tells them.
-holds_gherkin_glass_1() {
-  local folder=$1
-  [ -e "$folder/ghg-versions.json" ] && return 0
-  [ -f "$folder/$marker" ] && ! grep -q '"format"' "$folder/$marker"
 }
 
 open() {
@@ -60,21 +40,6 @@ open() {
   if [ "$found" -eq 0 ]; then
     git fetch --quiet --depth=1 origin refs/heads/gh-pages
     git worktree add --quiet -B gh-pages "$folder" FETCH_HEAD
-    if holds_gherkin_glass_1 "$folder"; then
-      echo "gh-pages holds a site of gherkin-glass 1, which ghg 2 cannot add to, so its versions are built again." >&2
-      if [ -f "$folder/ghg-versions.json" ]; then
-        # A version of gherkin-glass 1 is a folder at the root that its marker
-        # names, as "<version>": [ followed by the files it wrote there.
-        local name
-        while IFS= read -r name; do
-          if grep -qF "\"$name\":" "$folder/ghg-versions.json"; then
-            echo "$name"
-          fi
-        done < <(git -C "$folder" ls-tree -d --name-only HEAD)
-      fi
-      git -C "$folder" rm -r --quiet -- .
-      touch "$folder/.nojekyll"
-    fi
   elif [ "$found" -ne 2 ]; then
     echo "origin cannot be asked whether it has a gh-pages branch." >&2
     exit 1
@@ -95,27 +60,6 @@ build() {
     --front-page "$front_page" \
     --keep-in-output .nojekyll \
     --keep-in-output .git
-}
-
-rebuild() {
-  local folder=$1 front_page=$2
-  local tags
-  tags=$(mktemp -d)
-  local versions version
-  versions=$(cat)
-  # The names come through file descriptor 3, so that nothing run for each
-  # version reads them from standard input.
-  while IFS= read -r version <&3; do
-    [ -n "$version" ] || continue
-    if ! git rev-parse --quiet --verify "refs/tags/$version^{commit}" >/dev/null; then
-      echo "$version: the site held this version, but the repository has no such tag to build it again from." >&2
-      exit 1
-    fi
-    git worktree add --quiet --detach "$tags/$version" "refs/tags/$version"
-    "$tags/$version/project-site/assemble-input.sh" "$tags/input-$version"
-    build "$folder" "$version" "$tags/input-$version" "$front_page"
-    (commit "$folder" "$version")
-  done 3<<<"$versions"
 }
 
 commit() {
@@ -190,10 +134,6 @@ case "${1-}" in
     [ "$#" -eq 2 ] || usage
     open "$2"
     ;;
-  commit)
-    [ "$#" -eq 3 ] || usage
-    commit "$2" "$3"
-    ;;
   publish)
     [ "$#" -eq 3 ] || usage
     publish "$2" "$3"
@@ -201,10 +141,6 @@ case "${1-}" in
   build)
     [ "$#" -eq 5 ] || usage
     build "$2" "$3" "$4" "$5"
-    ;;
-  rebuild)
-    [ "$#" -eq 3 ] || usage
-    rebuild "$2" "$3"
     ;;
   *) usage ;;
 esac
