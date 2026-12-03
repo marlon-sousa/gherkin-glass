@@ -3,55 +3,193 @@
 
 ## The command line.
 
+## What each command does, and each option, as every help words it. fluent-bundle 0.16.0
+## drops the spaces before a placeable that starts a line, so such a line starts with {"  "}.
+
+-does-build = reads the feature files and writes a site without versions, or reports every file that cannot be read.
+-does-serve = builds the site and serves it on this machine, to preview it.
+-does-version-add = reads the feature files and adds them to the output folder as the version of that name.
+-does-version-remove = removes the version of that name from the output folder.
+-does-preview-add = reads the feature files and adds them to the output folder as the preview of that name, whose pages ask search engines not to index them.
+-does-preview-remove = removes the preview of that name from the output folder.
+
+-option-config = --config <file>: the configuration file to read, instead of ghg.toml in the current folder.
+-option-input = --input <folder>: the folder of feature files to read, instead of the configuration's input.
+-option-output = --output <folder>: the folder to write the site into, instead of the configuration's output.
+-option-title = --title <text>: the site's title, instead of the configuration's title.
+-option-front-page = --front-page <file>: the Markdown template of the site's front page, instead of the configuration's front_page.
+-option-only = --only <file>: builds the site from the feature files the file lists, one path on each line, alone. --only - reads the list from standard input.
+-option-keep-in-output = --keep-in-output <pattern>: leaves alone what the pattern matches in the output folder, in the gitignore syntax, instead of the configuration's keep_in_output. Give it once for each pattern.
+-option-source-link = --source-link <address>: the address of each feature file's source, with {"{"}path{"}"} and {"{"}line{"}"}, instead of the configuration's source_link.
+-option-allow-unnamed = --allow-unnamed <true or false>: whether features, rules and scenarios may have no name, instead of the configuration's allow_unnamed.
+-option-collapse-rules = --collapse-rules <true or false>: whether rules start collapsed, instead of the configuration's collapse_rules.
+-option-collapse-scenarios = --collapse-scenarios <true or false>: whether scenarios and backgrounds start collapsed, instead of the configuration's collapse_scenarios.
+-option-show-tree = --show-tree <true or false>: whether the folder tree is shown when a reader first opens the site, instead of the configuration's show_tree.
+-option-inline-backgrounds = --inline-backgrounds <true or false>: whether pages start with the backgrounds inside each scenario expanded, instead of the configuration's inline_backgrounds.
+-option-accent-light = --accent-light <colour>: the light theme's accent colour, such as "#0b4f9c", instead of the configuration's accent_light.
+-option-accent-dark = --accent-dark <colour>: the dark theme's accent colour, such as "#8cc4ff", instead of the configuration's accent_dark.
+-option-tag-link = --tag-link <pattern> <address> <text>: links the tags the pattern matches to that address, with that text. Give it once for each link; the links given replace the configuration's tag_links.
+-option-replace-existing-version = --replace-existing-version <true or false>: whether a build replaces the site or the version an earlier build wrote, instead of the configuration's replace_existing_version.
+-option-message-format = --message-format <format>: human, the default, or json, which also prints one JSON object to standard output saying how the command ended, for a program to read.
+-option-host = --host <address>: the address to listen on, instead of 127.0.0.1.
+-option-port = --port <number>: the port to listen at, instead of 8000. 0 lets the system choose one.
+-option-no-build = --no-build: serves the output folder as it is, without building it.
+-option-watch = --watch: rebuilds the site when its files change, and reloads the pages open in a browser.
+-option-help = --help, -h: prints this help.
+-option-version = --version, -V: prints the version.
+
+## The options of every command that reads the feature files.
+
+-options-of-a-build =
+    {"  "}{ -option-config }
+    {"  "}{ -option-input }
+    {"  "}{ -option-output }
+    {"  "}{ -option-title }
+    {"  "}{ -option-front-page }
+    {"  "}{ -option-only }
+    {"  "}{ -option-keep-in-output }
+    {"  "}{ -option-source-link }
+    {"  "}{ -option-allow-unnamed }
+    {"  "}{ -option-collapse-rules }
+    {"  "}{ -option-collapse-scenarios }
+    {"  "}{ -option-show-tree }
+    {"  "}{ -option-inline-backgrounds }
+    {"  "}{ -option-accent-light }
+    {"  "}{ -option-accent-dark }
+    {"  "}{ -option-tag-link }
+
+## ghg --help.
+
 help =
     ghg turns a folder of Gherkin feature files into an accessible website.
 
     Usage: ghg <command> [options]
 
     Commands:
-      build: reads the feature files and writes a site without versions, or reports every file that cannot be read.
-      serve: builds the site and serves it on this machine, to preview it.
-      version add <name>: reads the feature files and adds them to the output folder as the version of that name.
-      version remove <name>: removes the version of that name from the output folder.
-      preview add <name>: reads the feature files and adds them to the output folder as the preview of that name, whose pages ask search engines not to index them.
-      preview remove <name>: removes the preview of that name from the output folder.
+      build: { -does-build }
+      serve: { -does-serve }
+      version add <name>: { -does-version-add }
+      version remove <name>: { -does-version-remove }
+      preview add <name>: { -does-preview-add }
+      preview remove <name>: { -does-preview-remove }
 
     Options of ghg build, ghg serve, ghg version add and ghg preview add:
-      --config <file>: the configuration file to read, instead of ghg.toml in the current folder.
-      --input <folder>: the folder of feature files to read, instead of the configuration's input.
-      --output <folder>: the folder to write the site into, instead of the configuration's output.
-      --title <text>: the site's title, instead of the configuration's title.
-      --front-page <file>: the Markdown template of the site's front page, instead of the configuration's front_page.
-      --only <file>: builds the site from the feature files the file lists, one path on each line, alone. --only - reads the list from standard input.
-      --keep-in-output <pattern>: leaves alone what the pattern matches in the output folder, in the gitignore syntax, instead of the configuration's keep_in_output. Give it once for each pattern.
-      --source-link <address>: the address of each feature file's source, with {"{"}path{"}"} and {"{"}line{"}"}, instead of the configuration's source_link.
-      --allow-unnamed <true or false>: whether features, rules and scenarios may have no name, instead of the configuration's allow_unnamed.
-      --collapse-rules <true or false>: whether rules start collapsed, instead of the configuration's collapse_rules.
-      --collapse-scenarios <true or false>: whether scenarios and backgrounds start collapsed, instead of the configuration's collapse_scenarios.
-      --show-tree <true or false>: whether the folder tree is shown when a reader first opens the site, instead of the configuration's show_tree.
-      --inline-backgrounds <true or false>: whether pages start with the backgrounds inside each scenario expanded, instead of the configuration's inline_backgrounds.
-      --accent-light <colour>: the light theme's accent colour, such as "#0b4f9c", instead of the configuration's accent_light.
-      --accent-dark <colour>: the dark theme's accent colour, such as "#8cc4ff", instead of the configuration's accent_dark.
-      --tag-link <pattern> <address> <text>: links the tags the pattern matches to that address, with that text. Give it once for each link; the links given replace the configuration's tag_links.
+    { -options-of-a-build }
 
     Options of ghg build, ghg serve and ghg version add only:
-      --replace-existing-version <true or false>: whether a build replaces the site or the version an earlier build wrote, instead of the configuration's replace_existing_version.
+    {"  "}{ -option-replace-existing-version }
 
     Options of ghg version remove and ghg preview remove:
       --config <file>, --output <folder> and --keep-in-output <pattern>, as for ghg build.
 
     Options of every command but ghg serve:
-      --message-format <format>: human, the default, or json, which also prints one JSON object to standard output saying how the command ended, for a program to read.
+    {"  "}{ -option-message-format }
 
     Options of ghg serve only:
-      --host <address>: the address to listen on, instead of 127.0.0.1.
-      --port <number>: the port to listen at, instead of 8000. 0 lets the system choose one.
-      --no-build: serves the output folder as it is, without building it.
-      --watch: rebuilds the site when its files change, and reloads the pages open in a browser.
+    {"  "}{ -option-host }
+    {"  "}{ -option-port }
+    {"  "}{ -option-no-build }
+    {"  "}{ -option-watch }
 
     Other options:
-      --help, -h: prints this help.
-      --version, -V: prints the version.
+    {"  "}{ -option-help }
+    {"  "}{ -option-version }
+
+## --help after a command.
+
+help-build =
+    ghg build: { -does-build }
+
+    Usage: ghg build [options]
+
+    Options:
+    { -options-of-a-build }
+    {"  "}{ -option-replace-existing-version }
+    {"  "}{ -option-message-format }
+    {"  "}{ -option-help }
+    {"  "}{ -option-version }
+
+help-serve =
+    ghg serve: { -does-serve }
+
+    Usage: ghg serve [options]
+
+    Options:
+    { -options-of-a-build }
+    {"  "}{ -option-replace-existing-version }
+    {"  "}{ -option-host }
+    {"  "}{ -option-port }
+    {"  "}{ -option-no-build }
+    {"  "}{ -option-watch }
+    {"  "}{ -option-help }
+    {"  "}{ -option-version }
+
+help-version =
+    Usage: ghg version <subcommand> <name> [options]
+
+    Subcommands:
+      add <name>: { -does-version-add }
+      remove <name>: { -does-version-remove }
+
+    ghg version add --help and ghg version remove --help list their options.
+
+help-version-add =
+    ghg version add <name>: { -does-version-add }
+
+    Usage: ghg version add <name> [options]
+
+    Options:
+    { -options-of-a-build }
+    {"  "}{ -option-replace-existing-version }
+    {"  "}{ -option-message-format }
+    {"  "}{ -option-help }
+    {"  "}{ -option-version }
+
+help-version-remove =
+    ghg version remove <name>: { -does-version-remove }
+
+    Usage: ghg version remove <name> [options]
+
+    Options:
+    {"  "}{ -option-config }
+    {"  "}{ -option-output }
+    {"  "}{ -option-keep-in-output }
+    {"  "}{ -option-message-format }
+    {"  "}{ -option-help }
+    {"  "}{ -option-version }
+
+help-preview =
+    Usage: ghg preview <subcommand> <name> [options]
+
+    Subcommands:
+      add <name>: { -does-preview-add }
+      remove <name>: { -does-preview-remove }
+
+    ghg preview add --help and ghg preview remove --help list their options.
+
+help-preview-add =
+    ghg preview add <name>: { -does-preview-add }
+
+    Usage: ghg preview add <name> [options]
+
+    Options:
+    { -options-of-a-build }
+    {"  "}{ -option-message-format }
+    {"  "}{ -option-help }
+    {"  "}{ -option-version }
+
+help-preview-remove =
+    ghg preview remove <name>: { -does-preview-remove }
+
+    Usage: ghg preview remove <name> [options]
+
+    Options:
+    {"  "}{ -option-config }
+    {"  "}{ -option-output }
+    {"  "}{ -option-keep-in-output }
+    {"  "}{ -option-message-format }
+    {"  "}{ -option-help }
+    {"  "}{ -option-version }
 
 version = ghg { $version }
 

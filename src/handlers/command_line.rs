@@ -20,7 +20,7 @@ use json_reporter::JsonReporter;
 
 use crate::controllers::{SiteApi, SiteListener};
 use crate::entities::{
-    BuildOptions, Invocation, MessageFormat, NothingToBuild, ServeEnd, ServeOptions,
+    BuildOptions, CommandName, Invocation, MessageFormat, NothingToBuild, ServeEnd, ServeOptions,
 };
 use crate::errors::{RebuildError, WatchError};
 use crate::policies::{CATALOGUE, parse_arguments};
@@ -50,7 +50,7 @@ impl CommandLine {
     pub(crate) fn run(&self, arguments: impl IntoIterator<Item = OsString>) -> Reply {
         match parse_arguments(arguments) {
             Err(error) => Reply::failure(ExitStatus::Mistaken, error.to_string()),
-            Ok(Invocation::Help) => Reply::success(fl!(CATALOGUE, "help")),
+            Ok(Invocation::Help(command)) => Reply::success(help(command)),
             Ok(Invocation::Version) => Reply::success(fl!(
                 CATALOGUE,
                 "version",
@@ -161,6 +161,21 @@ fn lines(mut text: String) -> String {
         text.push('\n');
     }
     text
+}
+
+/// What `--help` prints after `command`.
+fn help(command: CommandName) -> String {
+    match command {
+        CommandName::Ghg => fl!(CATALOGUE, "help"),
+        CommandName::Build => fl!(CATALOGUE, "help-build"),
+        CommandName::Serve => fl!(CATALOGUE, "help-serve"),
+        CommandName::Version => fl!(CATALOGUE, "help-version"),
+        CommandName::VersionAdd => fl!(CATALOGUE, "help-version-add"),
+        CommandName::VersionRemove => fl!(CATALOGUE, "help-version-remove"),
+        CommandName::Preview => fl!(CATALOGUE, "help-preview"),
+        CommandName::PreviewAdd => fl!(CATALOGUE, "help-preview-add"),
+        CommandName::PreviewRemove => fl!(CATALOGUE, "help-preview-remove"),
+    }
 }
 
 #[cfg(test)]

@@ -3,12 +3,13 @@
 use std::path::PathBuf;
 
 use crate::entities::{
-    BuildTarget, Colour, Destination, KeptInOutput, MessageFormat, PathList, TagLink,
+    BuildTarget, Colour, CommandName, Destination, KeptInOutput, MessageFormat, PathList, TagLink,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Invocation {
-    Help,
+    /// `--help`, after the command whose help it asks for.
+    Help(CommandName),
     Version,
     Build {
         options: BuildOptions,
