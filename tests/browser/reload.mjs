@@ -32,6 +32,15 @@ async function serve(port) {
   return { server, address };
 }
 
+// Stops `server` and waits for it to exit, since Windows 11 keeps its working folder until then.
+async function stop(server) {
+  if (server.exitCode === null && server.signalCode === null) {
+    const exited = new Promise((done) => server.once("exit", done));
+    server.kill();
+    await exited;
+  }
+}
+
 let { server, address } = await serve(0);
 
 const browser = await chromium.launch();
@@ -69,6 +78,8 @@ try {
   const topOf = (id) =>
     // `+ 0` turns the -0 of a top a fraction of a pixel above the window into 0.
     page.evaluate((id) => Math.round(document.getElementById(id).getBoundingClientRect().top) + 0, id);
+  // The room rule 240 keeps above a heading scrolled to the top, for the ring of the focus.
+  const room = (id) => page.evaluate((id) => Math.round(parseFloat(getComputedStyle(document.getElementById(id)).scrollMarginTop)), id);
 
   await page.goto(`${address}index.html#many-scenarios`);
   await page.waitForFunction(() => !document.getElementById("ghg_main")?.hasAttribute("aria-busy"));
@@ -83,7 +94,8 @@ try {
   assert.ok((await topOf(heading(3))) < 0, "focus case, heading 3 above the window");
   await rebuild();
   assert.equal((await where()).focused, heading(4), "focus case");
-  assert.equal(await topOf(heading(4)), 0, "focus case, scrolled to the heading");
+  assert.ok((await room(heading(4))) > 0, "focus case, room above the heading");
+  assert.equal(await topOf(heading(4)), await room(heading(4)), "focus case, scrolled to the heading");
 
   // Scrolled on with the mouse, the focused heading out of the window: the scroll counts.
   await page.evaluate((id) => {
@@ -92,7 +104,7 @@ try {
   }, heading(7));
   await rebuild();
   assert.equal((await where()).focused, heading(7), "scroll case");
-  assert.equal(await topOf(heading(7)), 0, "scroll case, scrolled to the heading");
+  assert.equal(await topOf(heading(7)), await room(heading(7)), "scroll case, scrolled to the heading");
 
   // At the top, with nothing focused: the page opens as any page does.
   await page.evaluate(() => {
@@ -102,17 +114,16 @@ try {
   await rebuild();
   assert.equal((await where()).scrollY, 0, "top case");
 
-  assert.equal((await where()).focused, "BODY", "top case, nothing focused");
+  assert.equal((await where()).focused, "H1", "top case, the page opened at its h1");
 
   // A heading the page no longer has: the page opens as any page does.
   await page.evaluate((id) => document.getElementById(id).scrollIntoView(), heading(5));
   await rebuild((text) => text.replace("Scenario number 5", "Scenario renamed"));
-  assert.equal((await where()).focused, "BODY", "renamed case, nothing focused");
+  assert.equal((await where()).focused, "H1", "renamed case, the page opened at its h1");
 
   // While ghg serve does not answer, the script keeps asking.
   const port = new URL(address).port;
-  server.kill();
-  await new Promise((done) => server.once("exit", done));
+  await stop(server);
   await page.waitForTimeout(2500);
   ({ server, address } = await serve(port));
   build = 1;
@@ -121,6 +132,6 @@ try {
   console.log("The reload keeps the reader's heading, in every case.");
 } finally {
   await browser.close();
-  server.kill();
+  await stop(server);
   rmSync(folder, { recursive: true, force: true });
 }

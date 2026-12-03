@@ -216,7 +216,8 @@ fn the_published_crate_holds_what_both_binaries_are_built_from() {
     let lines = |output: Output| -> Vec<String> {
         assert_eq!(output.status.code(), Some(0), "{output:?}");
         let text = String::from_utf8(output.stdout).expect("UTF-8");
-        text.lines().map(str::to_owned).collect()
+        // Cargo 1.97 lists the files with the system's separator, and git with `/`.
+        text.lines().map(|line| line.replace('\\', "/")).collect()
     };
     let published = lines(run(
         Command::new(env!("CARGO")).args(["package", "--list", "--offline", "--allow-dirty"]),

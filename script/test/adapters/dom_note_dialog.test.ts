@@ -18,6 +18,19 @@ test("a page whose files write only their kinds' words has no dialog", () => {
   assert.equal(DomNoteDialog.of(window.document as unknown as Document), null);
 });
 
+// Rule 240: what the `main` keeps of the page left is not the new page's.
+test("a dialog the page left still holds is not the page's, and nor are its notes' buttons", () => {
+  const document = open("kinds.html").document as unknown as Document;
+  assert.equal(DomNoteDialog.of(document, (element) => element.matches("dialog")), null);
+  const [kept, ...others] = [...document.querySelectorAll<HTMLButtonElement>("button.ghg-note-opener")];
+  assert.ok(kept !== undefined && others.length > 0);
+  startNoteExplaining(DomNoteDialog.of(document, (element) => element === kept)!);
+  kept.click();
+  assert.equal(document.querySelector<HTMLDialogElement>("dialog#ghg_note_dialog")?.open, false);
+  others[0]!.click();
+  assert.equal(document.querySelector<HTMLDialogElement>("dialog#ghg_note_dialog")?.open, true);
+});
+
 test("a note's button opens the dialog with the focus on it, and closing it gives the focus back", () => {
   const window = open("kinds.html");
   const document = window.document as unknown as Document;

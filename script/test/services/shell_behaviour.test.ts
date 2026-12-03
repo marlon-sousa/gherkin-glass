@@ -1,4 +1,4 @@
-// The service of src/services/shell_behaviour.ts, with fakes of the drawn page, the folder tree and the browser's memory.
+// The service of src/services/shell_behaviour.ts, with fakes of the drawn page and the browser's memory.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -10,7 +10,6 @@ import { shellBehaviour } from "../../src/services/shell_behaviour.ts";
 import { FakeBackgrounds, FakeBlock, FakeMemory, FakePage } from "../support/page_fakes.ts";
 
 interface Behaved {
-  readonly shown: PageName[];
   readonly filled: string[];
   readonly searched: string[];
   readonly memory: FakeMemory;
@@ -18,7 +17,7 @@ interface Behaved {
 }
 
 function behaved(page: PageName, backgrounds: FakeBackgrounds | null = null): Behaved {
-  const behaving: Behaved = { shown: [], filled: [], searched: [], memory: new FakeMemory(), page: new FakePage([new FakeBlock("store-credit", null)]) };
+  const behaving: Behaved = { filled: [], searched: [], memory: new FakeMemory(), page: new FakePage([new FakeBlock("store-credit", null)]) };
   const drawn: DrawnPage = {
     blocks: () => behaving.page,
     backgrounds: () => backgrounds,
@@ -30,7 +29,6 @@ function behaved(page: PageName, backgrounds: FakeBackgrounds | null = null): Be
   };
   shellBehaviour({
     drawn,
-    tree: { show: (shown) => void behaving.shown.push(shown), disable: () => {} },
     fillSearch: (text) => void behaving.filled.push(text),
     documents: { load: async () => [] },
     memory: behaving.memory,
@@ -39,10 +37,9 @@ function behaved(page: PageName, backgrounds: FakeBackgrounds | null = null): Be
   return behaving;
 }
 
-// Rules 89 and 240: the page just drawn is marked in the tree, and its blocks' states are kept under the shell's address of the page.
-test("a drawn page is marked in the tree, and the state of its blocks kept under its address in the shell", () => {
+// Rule 240: the page just drawn keeps its blocks' states under the shell's address of the page.
+test("the state of a drawn page's blocks is kept under its address in the shell", () => {
   const drawn = behaved({ kind: "feature", page: "billing/refunds" });
-  assert.deepEqual(drawn.shown, [{ kind: "feature", page: "billing/refunds" }]);
   drawn.page.toggle(drawn.page.found[0]!);
   assert.deepEqual([...drawn.memory.kept.keys()], ["gherkin-glass:/site/v1/#billing/refunds#store-credit"]);
   assert.deepEqual(drawn.filled, []);

@@ -1,20 +1,18 @@
-// Adapter: the page port over the page's markup, as feature_block.html, examples_item.html, feature_page.html and folder_feature.html in src/policies/rendering write it.
+// Adapter: the page port over the page's markup, as dom_feature_page.tsx and dom_folder_page.tsx draw it.
 
 import type { Block, Page } from "../ports/page.ts";
 
 class DomBlock implements Block {
-  readonly anchor: string;
-  readonly parent: Block | null;
   readonly expandedWhenUnchecked: boolean | null;
   readonly inScenario: boolean;
-  readonly button: HTMLButtonElement;
-  private readonly content: HTMLElement;
 
-  constructor(anchor: string, button: HTMLButtonElement, content: HTMLElement, parent: Block | null, element: Element | null) {
-    this.anchor = anchor;
-    this.button = button;
-    this.content = content;
-    this.parent = parent;
+  constructor(
+    readonly anchor: string,
+    readonly button: HTMLButtonElement,
+    private readonly content: HTMLElement,
+    readonly parent: Block | null,
+    element: Element | null,
+  ) {
     this.expandedWhenUnchecked = element === null ? null : expandedWhenUnchecked(element);
     this.inScenario = element?.classList.contains("ghg-background-in-scenario") ?? false;
   }
@@ -32,12 +30,17 @@ class DomBlock implements Block {
 export class DomPage implements Page {
   private readonly found: DomBlock[] = [];
   private readonly byElement = new Map<Element, DomBlock>();
-  private readonly document: Document;
 
-  /** `root` holds the blocks, the document's or a drawn page's `main`. */
-  constructor(document: Document, root: ParentNode = document) {
-    this.document = document;
+  /** `root` holds the blocks, the document's or a drawn page's `main`, but for the elements `left` says the page left. */
+  constructor(
+    private readonly document: Document,
+    root: ParentNode = document,
+    left: (element: Element) => boolean = () => false,
+  ) {
     for (const element of root.querySelectorAll(".ghg-block")) {
+      if (left(element)) {
+        continue;
+      }
       // An item of an outline's list of examples holds its button itself, with no heading.
       const heading = element.querySelector<HTMLElement>(":scope > :is(h2, h3, h4, h5)") ?? element;
       const button = heading.querySelector<HTMLButtonElement>(":scope > button.ghg-toggle");
@@ -53,6 +56,9 @@ export class DomPage implements Page {
     }
     // A folder page's features, each known by its link's address.
     for (const element of root.querySelectorAll(".ghg-feature")) {
+      if (left(element)) {
+        continue;
+      }
       const link = element.querySelector<HTMLAnchorElement>(":scope > a[href]");
       const button = element.querySelector<HTMLButtonElement>(":scope > button.ghg-toggle");
       const content = element.querySelector<HTMLElement>(":scope > .ghg-content");

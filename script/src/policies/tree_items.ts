@@ -22,7 +22,7 @@ export function treeItems(words: Words, descriptor: Descriptor, features: readon
             items: contentsOf(words, entry.page, object.feature).map(contentsItem),
           })),
         ];
-  return [{ text: descriptor.title, address: targetAddress({ kind: "home" }) }, ...itemsOf(folders.get(""))];
+  return [{ text: descriptor.title, address: targetAddress({ kind: "home" }), items: itemsOf(folders.get("")) }];
 }
 
 /**

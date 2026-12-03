@@ -12,7 +12,7 @@ export interface TreeControls {
 
 /** Builds the tree of `items`, the current page's item first in `path`, and every item it is inside after it, expanded. */
 export function buildTree(view: TreeView, memory: Memory, sitePath: string, items: readonly TreeItem[], path: readonly string[]): void {
-  view.build(items, path[0] ?? null, (address) => startExpanded(path.includes(address), memory.get(itemKey(sitePath, address))));
+  view.build(items, path[0] ?? null, (address) => startExpanded(path.includes(address), memory.get(itemKey(sitePath, address)), address === items[0]?.address));
   view.onToggle((address, expanded) => memory.set(itemKey(sitePath, address), rememberedExpanded(expanded)));
 }
 

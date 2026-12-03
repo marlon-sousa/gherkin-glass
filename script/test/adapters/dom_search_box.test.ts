@@ -1,4 +1,4 @@
-// The search box adapter of src/adapters/dom_search_box.ts, on the shell of tests/fixtures/pages with its page billing/refunds,
+// The search box adapter of src/adapters/dom_search_box.tsx, on the shell of tests/fixtures/pages with its page billing/refunds,
 // and with its page of search results, with the service and that site's documents, script/test/expected/pages/search.json,
 // behind it. docs/BEHAVIOUR.md, rules 151 to 156, 214 and 217.
 
@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { DomSearchBox } from "../../src/adapters/dom_search_box.ts";
+import { DomSearchBox } from "../../src/adapters/dom_search_box.tsx";
 import { startSearching } from "../../src/services/searching.ts";
 import type { Documents, SearchDocument } from "../../src/ports/documents.ts";
 import type { Timer } from "../../src/ports/timer.ts";
@@ -159,11 +159,13 @@ test("Escape closes the list and keeps the words, and a second empties the field
   assert.equal(page.link.hidden, true);
 });
 
-test("the page of search results has the same combobox under its heading, searching as the reader types", async () => {
+// Rule 217: the page of search results keeps the shell's search box before its `main`, the only one, the same combobox.
+test("the page of search results has the same combobox in the shell, searching as the reader types", async () => {
   const page = open("search.html", "#search?q=refund");
-  const heading = page.document.querySelector("main h1");
-  const form = page.document.querySelector("main form.ghg-search");
-  assert.ok(heading && form && heading.compareDocumentPosition(form as unknown as Node) & 4);
+  const main = page.document.querySelector("main");
+  const forms = page.document.querySelectorAll("form.ghg-search");
+  assert.equal(forms.length, 1);
+  assert.equal(forms[0]?.nextElementSibling, main);
   await page.type("refunds");
   assert.equal(page.results.hidden, false);
   assert.equal(page.field.getAttribute("aria-expanded"), "true");

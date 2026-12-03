@@ -184,8 +184,8 @@ fn a_pattern_that_keeps_what_ghg_writes_stops_the_build_before_anything_is_writt
     assert_eq!(
         report,
         format!(
-            "{}/{found}: the pattern {pattern} keeps this, but ghg writes it or the folder it is in, so the output folder is left as it is.\n",
-            output.display()
+            "{}: the pattern {pattern} keeps this, but ghg writes it or the folder it is in, so the output folder is left as it is.\n",
+            output.join(found).display()
         )
     );
     assert_eq!(listing(&output), [".git", ".nojekyll", "CNAME"]);
@@ -204,8 +204,8 @@ fn something_kept_in_a_folder_ghg_wrote_stops_the_build() {
     assert_eq!(
         report,
         format!(
-            "{}/assets/custom.css: the pattern custom.css keeps this, but ghg writes it or the folder it is in, so the output folder is left as it is.\n",
-            output.display()
+            "{}: the pattern custom.css keeps this, but ghg writes it or the folder it is in, so the output folder is left as it is.\n",
+            output.join("assets").join("custom.css").display()
         )
     );
     assert_eq!(

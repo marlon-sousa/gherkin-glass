@@ -180,8 +180,8 @@ fn a_version_kept_stops_the_run() {
     assert_eq!(
         report,
         format!(
-            "{}/main: the version main is already built, and replace_existing_version is false.\n",
-            output.display()
+            "{}: the version main is already built, and replace_existing_version is false.\n",
+            output.join("main").display()
         )
     );
     assert_eq!(files(&output), before);
@@ -196,8 +196,8 @@ fn a_version_named_as_another_but_for_its_capitals_stops_the_run() {
     assert_eq!(
         report,
         format!(
-            "{}/V1.0.0: the output folder holds a version whose name differs from this one only in its capitals, which some systems would put in the same folder, so it is left as it is.\n",
-            output.display()
+            "{}: the output folder holds a version whose name differs from this one only in its capitals, which some systems would put in the same folder, so it is left as it is.\n",
+            output.join("V1.0.0").display()
         )
     );
 }
@@ -218,8 +218,8 @@ fn a_file_ghg_did_not_write_stops_the_run() {
         assert_eq!(
             report,
             format!(
-                "{}/{stray}: ghg did not write this, so the output folder is left as it is.\n",
-                output.display()
+                "{}: ghg did not write this, so the output folder is left as it is.\n",
+                output.join(stray.split('/').collect::<PathBuf>()).display()
             )
         );
         assert_eq!(files(&output), before);
@@ -237,8 +237,8 @@ fn a_version_whose_folder_is_gone_stops_the_run() {
     assert_eq!(
         report,
         format!(
-            "{}/main: the site's data holds this version, but its folder is missing, so the output folder is left as it is.\n",
-            output.display()
+            "{}: the site's data holds this version, but its folder is missing, so the output folder is left as it is.\n",
+            output.join("main").display()
         )
     );
     assert_eq!(files(&output), before);
@@ -264,8 +264,8 @@ fn another_version_whose_folder_is_gone_stops_a_removal() {
     assert_eq!(status, 1);
     assert!(
         report.starts_with(&format!(
-            "{}/main: the site's data holds this version",
-            output.display()
+            "{}: the site's data holds this version",
+            output.join("main").display()
         )),
         "{report}"
     );

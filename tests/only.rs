@@ -236,8 +236,8 @@ fn a_preview_named_as_another_but_for_its_capitals_stops_the_run() {
     assert_eq!(
         text(&run.stderr),
         format!(
-            "{}/previews/PR-131: the output folder holds a preview whose name differs from this one only in its capitals, which some systems would put in the same folder, so it is left as it is.\n",
-            output.display()
+            "{}: the output folder holds a preview whose name differs from this one only in its capitals, which some systems would put in the same folder, so it is left as it is.\n",
+            output.join("previews").join("PR-131").display()
         )
     );
     assert_eq!(run.status.code(), Some(1));

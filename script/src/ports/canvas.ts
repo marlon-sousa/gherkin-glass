@@ -5,7 +5,16 @@ import type { PageFrame } from "../policies/page_frame.ts";
 export interface Canvas {
   /** Marks the `main` as being drawn, or drawn, with `aria-busy`. */
   setBusy(busy: boolean): void;
+  /** Moves the focus to the `main`, as when a page could not be drawn. */
   focusMain(): void;
+  /** Whether the focus, or the link the reader last followed, is in the `main`, which drawing a page replaces; asked once for each page drawn. */
+  readerInMain(): boolean;
+  /** Keeps what the `main` holds, and the focus with it when it is there, through the next page drawn, after that page and never seen, so that the element with the focus does not disappear before the focus moves. */
+  holdFocus(): void;
+  /** Removes what `holdFocus` kept, if anything. */
+  releaseFocus(): void;
+  setLanguage(lang: string): void;
+  /** Draws the breadcrumb of the page's frame. */
   setFrame(frame: PageFrame): void;
   setTitle(title: string): void;
   /** Says `words` in the live region. */

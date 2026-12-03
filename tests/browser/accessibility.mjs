@@ -21,7 +21,7 @@ import { join, relative, resolve, sep } from "node:path";
 import assert from "node:assert/strict";
 import { partProblems } from "./part_contrast.mjs";
 import { reflowProblems } from "./reflow.mjs";
-import { axeSource, chromium, ghg, openPage, pageAddress, serve, sitePages, stop, violations } from "./support.mjs";
+import { axeSource, chromium, focusPageTop, ghg, openPage, pageAddress, removePageTop, serve, sitePages, stop, violations } from "./support.mjs";
 
 const fixtures = resolve("tests/fixtures");
 
@@ -30,6 +30,7 @@ const fixtures = resolve("tests/fixtures");
 // names another, and its arguments, to which the check adds --output. The
 // builds that name `into` add to the site of the build before them.
 const builds = [
+  { folder: "anchor-map", args: ["--input", "features", "--title", "Library"] },
   { folder: "anchors", args: ["--input", "."] },
   { folder: "constructs", args: ["--input", "."] },
   { folder: "doc-strings", args: ["--input", "."] },
@@ -183,6 +184,7 @@ async function keyboardProblems(page) {
       return name;
     });
   });
+  await focusPageTop(page);
   const reached = [];
   for (let presses = 0; presses <= expected.length; presses += 1) {
     await page.keyboard.press("Tab");
@@ -190,6 +192,7 @@ async function keyboardProblems(page) {
     if (focused === "nothing") break;
     reached.push(focused);
   }
+  await removePageTop(page);
   if (JSON.stringify(reached) === JSON.stringify(expected)) return [];
   return [
     `keyboard: Tab reached ${JSON.stringify(reached)}, where the page shows ${JSON.stringify(expected)}`,
@@ -265,19 +268,27 @@ const treeBuilt = (page) =>
     );
   });
 
-// Down from the tree's Tab stop moves the focus to the next item, and Up back,
-// as rule 91 describes. Returns null for a page whose tree is not shown.
+// Right on the tree's Tab stop expands it when it is collapsed, as the root
+// starts; then Down moves the focus to the next item and Up back, as rules 90
+// and 91 describe, and Left collapses what Right expanded. Returns null for a
+// page whose tree is not shown.
 async function treeProblems(page) {
   const stop = page.locator('nav.ghg-tree [role="treeitem"][tabindex="0"]');
   if ((await stop.count()) === 0 || !(await stop.isVisible())) return null;
   const focusedText = () => page.evaluate(() => document.activeElement?.textContent ?? "");
   await stop.focus();
+  const collapsed = (await stop.getAttribute("aria-expanded")) === "false";
+  if (collapsed) {
+    await page.keyboard.press("ArrowRight");
+    if ((await stop.getAttribute("aria-expanded")) !== "true") return ["keyboard: Right does not expand the folder tree's collapsed Tab stop"];
+  }
   const start = await focusedText();
   await page.keyboard.press("ArrowDown");
   const down = await focusedText();
   await page.keyboard.press("ArrowUp");
   const up = await focusedText();
   const last = (await page.locator('nav.ghg-tree [role="treeitem"]:visible').count()) === 1;
+  if (collapsed) await page.keyboard.press("ArrowLeft");
   if ((!last && down === start) || up !== start) {
     return [`keyboard: the folder tree went from ${JSON.stringify(start)} to ${JSON.stringify(down)} with Down, then ${JSON.stringify(up)} with Up`];
   }
@@ -290,7 +301,7 @@ async function treeProblems(page) {
 // are shown; Escape closes the list and keeps the words, and a second Escape
 // empties it. The word typed again, Enter with no result chosen opens the page
 // of search results, which is checked with axe-core while it lists them, and
-// whose own field searches again with Enter, as a new page that Back leaves.
+// where the shell's field searches again with Enter, as a new page that Back leaves.
 // The page searched from is then opened again. Returns null for a page without
 // a search box. docs/BEHAVIOUR.md, rules 156, 214 and 217.
 async function searchProblems(page) {
@@ -346,19 +357,19 @@ async function searchProblems(page) {
     await page.waitForFunction(() => document.activeElement?.localName === "h1", null, { timeout: 5000 });
     for (const line of await violations(page)) problems.push(`search results for "${word}": ${line}`);
     for (const line of (await partProblems(page)).lines) problems.push(`search results for "${word}": ${line}`);
-    // Rule 217: the page's field is the same combobox, holding the words.
-    const own = page.locator("main form.ghg-search .ghg-search-field");
+    // Rule 217: the page's field is the shell's combobox, holding the words.
+    const own = page.locator("form.ghg-search .ghg-search-field");
     if ((await own.inputValue()) !== word) problems.push(`search results for "${word}": the field holds ${JSON.stringify(await own.inputValue())}`);
-    if (!(await page.locator("main .ghg-search-all").isVisible())) problems.push(`search results for "${word}": the link to every result is hidden while the field holds the words`);
+    if (!(await page.locator(".ghg-search-all").isVisible())) problems.push(`search results for "${word}": the link to every result is hidden while the field holds the words`);
     step = "typing in the page's field";
     await own.focus();
     await page.keyboard.press("End");
     await page.keyboard.type(` ${word}`);
-    await page.waitForFunction(() => document.querySelectorAll("main .ghg-search-results [role=option]").length > 0, null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelectorAll(".ghg-search-results [role=option]").length > 0, null, { timeout: 5000 });
     await page.keyboard.press("ArrowDown");
     const ownChosen = await page.evaluate(() => {
-      const field = document.querySelector("main form.ghg-search .ghg-search-field");
-      const first = document.querySelector("main .ghg-search-results [role=option]");
+      const field = document.querySelector("form.ghg-search .ghg-search-field");
+      const first = document.querySelector(".ghg-search-results [role=option]");
       return document.activeElement === field && field.getAttribute("aria-activedescendant") === first?.id;
     });
     if (!ownChosen) problems.push(`search results for "${word}": Down after typing did not choose the first result with the focus in the field`);

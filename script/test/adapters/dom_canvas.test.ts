@@ -1,12 +1,11 @@
-// The adapter of src/adapters/dom_canvas.ts, on a shell in a document.
+// The adapter of src/adapters/dom_canvas.tsx, on a shell in a document.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { Window } from "happy-dom";
 
-import { DomCanvas } from "../../src/adapters/dom_canvas.ts";
-import { ElementBuilder } from "../../src/adapters/element_builder.ts";
+import { DomCanvas } from "../../src/adapters/dom_canvas.tsx";
 
 const SHELL = `<!doctype html><html lang="en"><head><title>Site</title></head><body>
 <a class="ghg-skip" href="##ghg_main">Skip to content</a>
@@ -18,7 +17,14 @@ const SHELL = `<!doctype html><html lang="en"><head><title>Site</title></head><b
 function shell(markup = SHELL): { readonly window: Window; readonly canvas: DomCanvas } {
   const window = new Window({ url: "https://example.com/site/v1/index.html#billing/" });
   window.document.write(markup);
-  return { window, canvas: DomCanvas.of(new ElementBuilder(window.document as unknown as Document))! };
+  return { window, canvas: DomCanvas.of(window.document as unknown as Document)! };
+}
+
+/** An element of `window`'s document named by `tag`, holding `text`, as a node to draw. */
+function element(window: Window, tag: string, text = ""): Node {
+  const made = window.document.createElement(tag);
+  made.textContent = text;
+  return made as unknown as Node;
 }
 
 // Rule 240: the main is busy while drawn, and the title is said in the live region.
@@ -32,30 +38,86 @@ test("the main is marked busy while drawn, and words are said in the live region
   assert.equal(window.document.querySelector("#ghg_announcement")!.textContent, "Tags, Site");
 });
 
-// Rules 85 and 42: the breadcrumb ends with the page's own crumb, and the page's language is the document's.
-test("the frame sets the document's language and the breadcrumb, its last crumb the current page", () => {
+// Rule 240: the reader is in the main by the focus or by the link followed, asked once for each page drawn.
+test("the reader is in the main when the focus is there, or when the link they followed is", () => {
+  const { window, canvas } = shell();
+  const main = window.document.querySelector("main")!;
+  main.innerHTML = '<h1 tabindex="-1">Old page</h1><a href="#billing/">billing</a>';
+  const skip = window.document.querySelector("a.ghg-skip") as unknown as HTMLElement;
+  skip.focus();
+  assert.equal(canvas.readerInMain(), false);
+  // The focus in the main, as on the h1 the last page drawn gave it.
+  (main.querySelector("h1") as unknown as HTMLElement).focus();
+  assert.equal(canvas.readerInMain(), true);
+  // A link of the main followed in browse mode, while the focus is outside it, counts once.
+  skip.focus();
+  main.querySelector("a")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  assert.equal(canvas.readerInMain(), true);
+  assert.equal(canvas.readerInMain(), false);
+});
+
+// Rule 240: after holdFocus, the page drawn goes first in the main, what it held stays after it, unseen, with the focus, until released, and neither the h1 nor an id is found in it.
+test("what the main held stays, with the focus, after the page drawn until released", () => {
+  const { window, canvas } = shell();
+  const main = window.document.querySelector("main")!;
+  main.innerHTML = '<h1 tabindex="-1">Old page</h1><ul id="kept"><li><a href="#billing/refunds">Refunds</a></li></ul>';
+  const link = main.querySelector("a") as unknown as HTMLElement;
+  link.focus();
+  canvas.holdFocus();
+  const page = element(window, "h1", "New page");
+  canvas.draw([page]);
+  assert.deepEqual(
+    [...main.children].map((element) => `${element.tagName} ${element.className}`),
+    ["H1 ", "H1 ghg-leaving", "UL ghg-leaving"],
+  );
+  assert.equal(window.document.activeElement, link);
+  assert.equal(canvas.isLeaving(link as unknown as Node), true);
+  assert.equal(canvas.focusElement("kept"), false);
+  canvas.focusHeading();
+  assert.equal(window.document.activeElement, page);
+  canvas.releaseFocus();
+  assert.deepEqual([...main.children].map((element) => element.textContent), ["New page"]);
+  // Without holdFocus, the page drawn replaces what the main held.
+  canvas.draw([element(window, "p")]);
+  assert.deepEqual([...main.children].map((element) => element.tagName), ["P"]);
+});
+
+// Rule 42: the page's language is the document's.
+test("the document's language is set to the page's", () => {
+  const { window, canvas } = shell();
+  canvas.setLanguage("pt");
+  assert.equal(window.document.documentElement.lang, "pt");
+});
+
+// Rule 85: the breadcrumb ends with the page's own crumb.
+test("the frame draws the breadcrumb, its last crumb the current page", () => {
   const { window, canvas } = shell();
   canvas.setFrame({ title: "", lang: "pt", crumbs: [{ address: "#", words: [{ text: "Site", isolated: false }], lang: null }, { address: "#saque", words: [{ text: "Saque", isolated: true }], lang: "pt" }] });
-  assert.equal(window.document.documentElement.lang, "pt");
   assert.equal(
     window.document.querySelector("nav.ghg-breadcrumb")!.innerHTML,
     '<ol><li><a href="#">Site</a></li><li><a href="#saque" aria-current="page"><bdi lang="pt">Saque</bdi></a></li></ol>',
   );
 });
 
-// Rule 240: the focus moves to the h1 or to an element, which takes it without being a stop of the Tab key.
+// Rule 240: the focus moves to the h1, with the window at the top of the page, scrolled only when it is not there already, or to an element, which takes it without being a stop of the Tab key.
 test("the focus moves to the h1, or to the element an id names, which then holds tabindex -1", () => {
   const { window, canvas } = shell();
   window.document.querySelector("main")!.innerHTML = '<h1>Title</h1><h2 id="store-credit">Store credit</h2>';
+  const scrolledTo: [number, number][] = [];
+  window.scrollTo = ((x: number, y: number) => scrolledTo.push([x, y])) as typeof window.scrollTo;
   canvas.focusHeading();
   assert.equal(window.document.activeElement!.tagName, "H1");
+  assert.deepEqual(scrolledTo, []);
+  Object.defineProperty(window, "scrollY", { value: 300, configurable: true });
+  canvas.focusHeading();
+  assert.deepEqual(scrolledTo, [[0, 0]]);
   assert.equal(canvas.focusElement("store-credit"), true);
   assert.equal(window.document.activeElement!.id, "store-credit");
   assert.equal(window.document.activeElement!.getAttribute("tabindex"), "-1");
   assert.equal(canvas.focusElement("nowhere"), false);
 });
 
-const FRONT_PAGE_SHELL = SHELL.replace('<main id="ghg_main" tabindex="-1" aria-busy="true"></main>', '<form class="ghg-search"></form><main id="ghg_main" tabindex="-1" aria-busy="true"><h1>Banking</h1><button>Open</button></main>');
+const FRONT_PAGE_SHELL = SHELL.replace('<main id="ghg_main" tabindex="-1" aria-busy="true"></main>', '<main id="ghg_main" tabindex="-1" aria-busy="true"><h1>Banking</h1><button>Open</button></main>');
 
 // Rule 241: the front page is put back as it arrived, whatever a visit added to it.
 test("the front page is put back as it arrived, each time a fresh copy", () => {
@@ -70,16 +132,19 @@ test("the front page is put back as it arrived, each time a fresh copy", () => {
   assert.notEqual(main.querySelector("button"), first);
 });
 
-// Rules 216 and 217: the search box drawn in the page of search results goes back to the shell with any other page.
-test("the search box goes back to its place in the shell when another page or the front page is drawn", () => {
-  const { window, canvas } = shell(FRONT_PAGE_SHELL);
-  const form = canvas.searchForm()!;
+// Rule 240: a page drawn while the focus is still in what the page before kept keeps that too, until released.
+test("what a page kept stays while the focus is in it, when another page is drawn", () => {
+  const { window, canvas } = shell();
   const main = window.document.querySelector("main")!;
-  canvas.draw([form]);
-  assert.equal(form.parentElement, main);
-  canvas.restoreFrontPage();
-  assert.equal(form.nextElementSibling, main);
-  canvas.draw([form]);
-  canvas.drawFailure("This page could not be loaded.");
-  assert.equal(form.nextElementSibling, main);
+  main.innerHTML = '<ul><li><a href="#billing/">billing</a></li></ul>';
+  const link = main.querySelector("a") as unknown as HTMLElement;
+  link.focus();
+  canvas.holdFocus();
+  canvas.draw([element(window, "h1", "billing")]);
+  canvas.holdFocus();
+  canvas.draw([element(window, "h1", "Banking")]);
+  assert.equal(window.document.activeElement, link);
+  assert.deepEqual([...main.children].map((child) => child.textContent), ["Banking", "billing", "billing"]);
+  canvas.releaseFocus();
+  assert.deepEqual([...main.children].map((child) => child.textContent), ["Banking"]);
 });

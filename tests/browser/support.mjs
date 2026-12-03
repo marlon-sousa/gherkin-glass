@@ -8,15 +8,18 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
-
-import { targetAddress } from "../../script/src/policies/address.ts";
-import { shellPages } from "../../script/tools/shell_pages.ts";
+import { pathToFileURL } from "node:url";
 
 // The Node packages are script/'s, installed from its lockfile.
 const require = createRequire(resolve("script/package.json"));
 
 export const { chromium } = require("playwright");
 export const axeSource = require.resolve("axe-core/axe.min.js");
+
+// The script's TypeScript is run by tsx, as the script's tests and tools run it.
+const { tsImport } = await import(pathToFileURL(require.resolve("tsx/esm/api")).href);
+const { targetAddress } = await tsImport("../../script/src/policies/address.ts", import.meta.url);
+const { shellPages } = await tsImport("../../script/tools/shell_pages.ts", import.meta.url);
 
 // The rules the check fails on: WCAG 2.2 A and AA, and the enhanced contrast
 // of AAA, leaving out the rules axe-core tags experimental or deprecated.
@@ -150,4 +153,22 @@ export async function openPage(page, address) {
   } catch (error) {
     throw new Error(`${address} was never drawn: ${error.message.split("\n")[0]}`);
   }
+}
+
+// Puts the focus on an element before everything else on the page, which Tab
+// never reaches, so that the next Tab starts from the top of the page, since a
+// shell puts the focus on the page's h1.
+export async function focusPageTop(page) {
+  await page.evaluate(() => {
+    const start = document.createElement("span");
+    start.id = "ghg_check_start";
+    start.tabIndex = -1;
+    document.body.prepend(start);
+    start.focus();
+  });
+}
+
+// Removes the element of focusPageTop.
+export async function removePageTop(page) {
+  await page.evaluate(() => document.getElementById("ghg_check_start")?.remove());
 }

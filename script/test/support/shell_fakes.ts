@@ -9,6 +9,9 @@ export class FakeCanvas implements Canvas {
   /** The `id`s the page drawn has. */
   ids = new Set<string>();
   frontPage: string | null = null;
+  /** Whether the focus is inside the `main`, as on a link of the page shown. */
+  focusInMain = false;
+  private held = false;
 
   setBusy(busy: boolean): void {
     this.done.push(`busy ${busy}`);
@@ -18,8 +21,28 @@ export class FakeCanvas implements Canvas {
     this.done.push("focus main");
   }
 
+  readerInMain(): boolean {
+    return this.focusInMain;
+  }
+
+  holdFocus(): void {
+    this.held = true;
+    this.done.push("hold focus");
+  }
+
+  releaseFocus(): void {
+    if (this.held) {
+      this.held = false;
+      this.done.push("release focus");
+    }
+  }
+
+  setLanguage(lang: string): void {
+    this.done.push(`language ${lang}`);
+  }
+
   setFrame(frame: PageFrame): void {
-    this.done.push(`frame ${frame.lang}`);
+    this.done.push(`frame of ${frame.title}`);
   }
 
   setTitle(title: string): void {
@@ -56,13 +79,10 @@ export class FakeCanvas implements Canvas {
 }
 
 export class FakeAddress implements Address {
-  current: string;
   readonly replaced: string[] = [];
   private handler: (hash: string) => void = () => {};
 
-  constructor(current: string) {
-    this.current = current;
-  }
+  constructor(public current: string) {}
 
   hash(): string {
     return this.current;

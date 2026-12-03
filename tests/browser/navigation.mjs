@@ -2,13 +2,15 @@
 // checked in Chromium with Playwright on the shells of tests/fixtures/pages,
 // tests/fixtures/front-page and the history of versions of
 // tests/fixtures/versions/history, built and served: the shell opened at an address draws its page,
-// sets its title, says nothing and moves the focus only to the anchor's
-// element; a link followed to another page, the browser's Back, a link to an
-// anchor of another page and one of the page shown, and the skip link, each
-// leave the focus, the title, the live region, the address and the scroll as
-// the rule says. Every page drawn is held to the rules of "Accessibility" in
+// sets its title, says nothing and moves the focus to the anchor's element
+// or else to its h1; a link followed to another page, the browser's Back, a link to an
+// anchor of another page and one of the page shown, the skip link, a link of
+// the main, the link to the home page, Enter in the search box, searching again from the page of
+// search results and moving between two of them, each leave the focus, the title, the live region, the
+// address and the scroll as the rule says, the search box in the shell, and nothing of the
+// page left in the main. Every page drawn is held to the rules of "Accessibility" in
 // the light and the dark colour scheme. A shell holding a front page puts it
-// back, and the search box with it, after other pages; a version's shell
+// back after other pages, the search box still in the shell; a version's shell
 // opens its lists in other versions, held to the same rules.
 //
 // Run from the repository's root, after cargo build and npm ci in script/,
@@ -19,7 +21,7 @@
 
 import assert from "node:assert/strict";
 
-import { axeSource, chromium, serveBuilt, violations } from "./support.mjs";
+import { axeSource, chromium, focusPageTop, removePageTop, serveBuilt, violations } from "./support.mjs";
 
 // Longer than the 150 milliseconds the script waits before it moves the focus.
 const SETTLED = 400;
@@ -44,6 +46,9 @@ const seen = (page) =>
       said: document.getElementById("ghg_announcement")?.textContent ?? null,
       focus: focused === document.body ? "body" : focused?.id ? `#${focused.id}` : focused?.tagName.toLowerCase(),
       inView: box !== undefined && box.top > -1 && box.top < window.innerHeight,
+      atTop: scrollY === 0,
+      ringInView: box !== undefined && box.top >= 5,
+      ringsInside: [...(focused?.querySelectorAll(".ghg-toggle") ?? [])].map((toggle) => getComputedStyle(toggle).outlineStyle),
       hash: location.hash,
       busy: document.querySelector("main")?.getAttribute("aria-busy") ?? null,
       lang: document.documentElement.lang,
@@ -68,19 +73,22 @@ try {
       for (const found of await violations(page)) problems.push(`${scheme}, ${what}: ${found}`);
     };
 
-    // Opened at an address: the title is set, nothing is said, and the focus stays where the browser put it.
+    // Opened at an address: the title is set, nothing is said, and the focus is on the page's h1.
     await page.goto(`${site.address}index.html#billing/refunds`);
     await page.waitForTimeout(SETTLED);
     expect(`${scheme}, opened at a page`, await seen(page), {
       title: "Feature: Refunds & <returns>, billing/refunds.feature",
       heading: "Feature: Refunds & <returns>",
       said: "",
-      focus: "body",
+      focus: "h1",
       busy: null,
       lang: "en",
     });
     await check("a feature's page");
+    // From the top of the page, the first Tab reaches the skip link.
+    await focusPageTop(page);
     await page.keyboard.press("Tab");
+    await removePageTop(page);
     const first = await page.evaluate(() => document.activeElement?.textContent);
     if (first !== "Skip to content") problems.push(`${scheme}: the first Tab reaches ${JSON.stringify(first)}, not the skip link`);
 
@@ -88,7 +96,7 @@ try {
     await page.goto(`${site.address}index.html#billing/refunds#store-credit`);
     await page.reload();
     await page.waitForTimeout(SETTLED);
-    expect(`${scheme}, opened at an anchor`, await seen(page), { focus: "#store-credit", inView: true, said: "" });
+    expect(`${scheme}, opened at an anchor`, await seen(page), { focus: "#store-credit", inView: true, ringInView: true, ringsInside: ["none"], said: "" });
 
     // A link of the breadcrumb, outside the main: the title is said and the focus is on the h1.
     await page.click('nav.ghg-breadcrumb a[href="#billing/"]');
@@ -99,6 +107,7 @@ try {
       said: "billing, Banking & <more>",
       focus: "h1",
       inView: true,
+      atTop: true,
       hash: "#billing/",
     });
     await check("a folder's page");
@@ -124,7 +133,9 @@ try {
     await page.waitForTimeout(50);
     expect(`${scheme}, the skip link`, await seen(page), { focus: "#ghg_main", hash: "#billing/refunds#refund-a-refund" });
 
-    // A link of the folder tree to another page, then the other pages of the site, each held to the rules.
+    // A link of the folder tree to another page, inside the root, which starts collapsed, then the other pages of the site, each held to the rules.
+    await page.locator('nav.ghg-tree [role="treeitem"][href="#"]').focus();
+    await page.keyboard.press("ArrowRight");
     await page.click('nav.ghg-tree a[href="#outlines"]');
     await page.waitForTimeout(SETTLED);
     expect(`${scheme}, the tree followed`, await seen(page), { heading: "Feature: Withdraw cash at the counter", focus: "h1", said: "Feature: Withdraw cash at the counter, outlines.feature" });
@@ -144,21 +155,65 @@ try {
       await check(`the page at ${hash}`);
     }
 
-    // The search box: Enter with no result chosen opens the page of search results, its words in the field.
+    // The search box: Enter with no result chosen opens the page of search results, its words in the field, the search box left in the shell.
     const field = page.locator("input.ghg-search-field");
+    /** The page's heading, its search boxes, whether the one is in the shell before the main, and what is left of the page before. */
+    const searchShape = () =>
+      page.evaluate(() => ({
+        heading: document.querySelector("main h1")?.textContent ?? null,
+        boxes: document.querySelectorAll("form.ghg-search").length,
+        inShell: document.querySelector("form.ghg-search")?.nextElementSibling?.id === "ghg_main",
+        left: document.querySelectorAll(".ghg-leaving").length,
+      }));
     await field.fill("refund");
     await page.waitForTimeout(SETTLED);
+    // The focus never falls to the document while the page is drawn, which a screen reader announces.
+    await page.evaluate(() => {
+      window.ghgFocusLost = false;
+      document.addEventListener("focusout", () => setTimeout(() => (window.ghgFocusLost ||= document.activeElement === document.body)), true);
+    });
     await field.press("Enter");
     await page.waitForTimeout(SETTLED);
     expect(`${scheme}, the page of search results`, await seen(page), { hash: "#search?q=refund", heading: 'Results for "refund"', title: 'Results for "refund", Banking & <more>', focus: "h1" });
-    const inMain = await page.evaluate(() => document.querySelector("main form.ghg-search") !== null && document.querySelectorAll("form.ghg-search").length === 1);
-    if (!inMain) problems.push(`${scheme}: the page of search results does not hold the one search box in its main`);
+    if (await page.evaluate(() => window.ghgFocusLost)) problems.push(`${scheme}: Enter in the search box let the focus fall to the document`);
+    expect(`${scheme}, the search box of the page of search results`, await searchShape(), { heading: 'Results for "refund"', boxes: 1, inShell: true, left: 0 });
     await page.waitForFunction(() => document.querySelector(".ghg-search-groups h2") !== null);
     await check("the page of search results");
+    // Searching again from the page of search results, then moving between two of them by the address and Back.
+    await field.fill("card");
+    await page.waitForTimeout(SETTLED);
+    await field.press("Enter");
+    await page.waitForTimeout(SETTLED);
+    expect(`${scheme}, searching again from the page of search results`, await searchShape(), { heading: 'Results for "card"', boxes: 1, inShell: true, left: 0 });
+    for (const [to, heading] of [
+      ["#search?q=refund", 'Results for "refund"'],
+      [null, 'Results for "card"'],
+    ]) {
+      if (to === null) {
+        await page.goBack();
+      } else {
+        await page.evaluate((hash) => (location.hash = hash), to);
+      }
+      await page.waitForTimeout(SETTLED);
+      expect(`${scheme}, ${to ?? "Back"} between pages of search results`, await searchShape(), { heading, boxes: 1, inShell: true, left: 0 });
+    }
     await page.evaluate(() => (location.hash = "#billing/"));
     await page.waitForTimeout(SETTLED);
-    const back = await page.evaluate(() => document.querySelector("form.ghg-search")?.nextElementSibling?.id);
-    if (back !== "ghg_main") problems.push(`${scheme}: the search box is not put back before the main`);
+
+    // A link of the main followed: once the page is drawn, nothing of the page left is in the main.
+    await page.click('main a[href="#billing/refunds"]');
+    await page.waitForTimeout(SETTLED);
+    expect(`${scheme}, a link of the main followed`, await seen(page), { heading: "Feature: Refunds & <returns>", focus: "h1", hash: "#billing/refunds" });
+    const left = await page.evaluate(() => document.querySelectorAll(".ghg-leaving").length);
+    if (left !== 0) problems.push(`${scheme}: ${left} elements of the page left are still in the main`);
+
+    // The link to the home page, written #, is followed by the script: the address keeps an empty #, in one new entry of the history.
+    const entries = await page.evaluate(() => history.length);
+    await page.click('nav.ghg-breadcrumb a[href="#"]');
+    await page.waitForTimeout(SETTLED);
+    expect(`${scheme}, the link to the home page`, await seen(page), { heading: "Banking & <more>", focus: "h1", said: "Banking & <more>", atTop: true });
+    const home = await page.evaluate(() => ({ address: location.href.endsWith("index.html#"), entries: history.length }));
+    expect(`${scheme}, the link to the home page`, home, { address: true, entries: entries + 1 });
 
     // A version's feature page: its lists in other versions open, and are held to the rules.
     await page.goto(`${versionSite.address}v2.0.0/index.html#refunds`);
@@ -172,7 +227,7 @@ try {
     await context.close();
   }
 
-  // A shell holding a front page puts it back after other pages, as it arrived, the search box back in its place.
+  // A shell holding a front page puts it back after other pages, as it arrived, the search box still in the shell.
   const page = await browser.newPage();
   page.on("pageerror", (error) => problems.push(`the front page's shell: the script threw: ${error.message}`));
   await page.goto(`${frontPageSite.address}index.html#`);

@@ -1,4 +1,4 @@
-// The search page adapter of src/adapters/dom_search_page.ts, on the page of search results of tests/fixtures/pages drawn in
+// The search page adapter of src/adapters/dom_search_page.tsx, on the page of search results of tests/fixtures/pages drawn in
 // its shell, with the service and that site's documents, script/test/expected/pages/search.json, behind it.
 // docs/BEHAVIOUR.md, rules 216 to 220 and 237.
 
@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { DomSearchBox } from "../../src/adapters/dom_search_box.ts";
-import { DomSearchPage } from "../../src/adapters/dom_search_page.ts";
+import { DomSearchBox } from "../../src/adapters/dom_search_box.tsx";
+import { DomSearchPage } from "../../src/adapters/dom_search_page.tsx";
 import { startSearching } from "../../src/services/searching.ts";
 import { startListing } from "../../src/services/results_listing.ts";
 import type { SearchDocument } from "../../src/ports/documents.ts";
@@ -37,6 +37,13 @@ async function open(words: string) {
 test("a page is found only where the page of search results is", () => {
   const window = drawnShell("pages/billing/refunds.html", "https://example.com/site/#billing/refunds");
   assert.equal(DomSearchPage.find(window.document as unknown as Document, ""), null);
+});
+
+// Rule 240: what the `main` keeps of the page left is not the new page's.
+test("a page of search results the page left still holds is not the page's", () => {
+  const window = drawnShell("pages/search.html", "https://example.com/site/#search?q=refund");
+  const document = window.document as unknown as Document;
+  assert.equal(DomSearchPage.find(document, "refund", (element) => element.matches("h1")), null);
 });
 
 test("the words of the address fill the field, the heading and the title", async () => {

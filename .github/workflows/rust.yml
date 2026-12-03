@@ -4,7 +4,8 @@ name: Rust
 # the script check and the browser check: the checks `cargo xtask check`
 # runs, which xtask's tests keep the same. They run with the toolchain pinned
 # in rust-toolchain.toml, and the tests run again with the minimum supported
-# Rust version, rust-version in Cargo.toml.
+# Rust version, rust-version in Cargo.toml. The lints and the tests run on
+# Windows too.
 
 on:
   pull_request:
@@ -51,6 +52,22 @@ jobs:
   test:
     name: cargo test
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - run: cargo test --workspace --locked
+
+  clippy-windows:
+    name: cargo clippy, Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test-windows:
+    name: cargo test, Windows
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install

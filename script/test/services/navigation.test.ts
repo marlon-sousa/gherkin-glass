@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import type { PageName } from "../../src/policies/address.ts";
 import type { PageFrame } from "../../src/policies/page_frame.ts";
-import { SETTLE_MILLISECONDS, startNavigation } from "../../src/services/navigation.ts";
+import { FRAME_MILLISECONDS, SETTLE_MILLISECONDS, startNavigation } from "../../src/services/navigation.ts";
 import { FakeAddress, FakeCanvas, FakeTimer, settled } from "../support/shell_fakes.ts";
 
 interface Started {
@@ -36,6 +36,7 @@ async function open(hash: string, ids: readonly string[] = [], failing: (page: P
       };
     },
     behave: () => (id) => void started.revealed.push(id),
+    afterFocus: (page) => void started.canvas.done.push(`tree ${page.kind}`),
     failure: "This page could not be loaded.",
     onFailure: () => {
       started.failures += 1;
@@ -44,28 +45,31 @@ async function open(hash: string, ids: readonly string[] = [], failing: (page: P
   return started;
 }
 
-// Rule 240: opened at its address, the page is drawn, its title set, nothing said, and the focus moved only to the element its anchor names.
-test("a shell opened at an address draws its page, sets its title, says nothing, and moves the focus only to its anchor", async () => {
+// Rule 240: opened at its address, the page is drawn, its title set, nothing said, and the focus moved to its h1, or to the element its anchor names.
+test("a shell opened at an address draws its page, sets its title, says nothing, and moves the focus to its h1 or its anchor", async () => {
   const atPage = await open("#billing/refunds");
-  assert.deepEqual(atPage.canvas.done, ["busy true", "draw feature", "frame en", "busy false", "title Title of feature"]);
+  assert.deepEqual(atPage.canvas.done, ["busy true", "draw feature", "language en", "busy false", "focus h1", "title Title of feature", "frame of Title of feature", "tree feature"]);
   assert.deepEqual(atPage.timer.waits, []);
 
   const atAnchor = await open("#billing/refunds#store-credit", ["store-credit"]);
   assert.deepEqual(atAnchor.revealed, ["store-credit"]);
-  assert.equal(atAnchor.canvas.done.at(-1), "focus store-credit");
+  assert.equal(atAnchor.canvas.done.at(-4), "focus store-credit");
   assert.deepEqual(atAnchor.timer.waits, []);
 });
 
-// Rule 240: reached from another page, the title is set and said and the focus moved, 150 milliseconds after drawing.
-test("a page reached from another is drawn, then, after the wait, titled, said and focused at its h1", async () => {
+// Rule 240: reached from another page, the focus is left where it was while the page is drawn; 150 milliseconds after, the focus is moved and the title set and said, and a frame later the breadcrumb and the tree are drawn again.
+test("a page reached from another is drawn, then, after the wait, focused at its h1, titled and said, before its breadcrumb and tree", async () => {
   const shell = await open("");
   shell.canvas.done.length = 0;
   shell.address.go("#billing/");
   await settled();
-  assert.deepEqual(shell.canvas.done, ["focus main", "busy true", "draw folder", "frame en", "busy false"]);
+  assert.deepEqual(shell.canvas.done, ["busy true", "draw folder", "language en", "busy false"]);
   assert.deepEqual(shell.timer.waits, [SETTLE_MILLISECONDS]);
   shell.timer.pass();
-  assert.deepEqual(shell.canvas.done.slice(5), ["title Title of folder", "announce Title of folder", "focus h1"]);
+  assert.deepEqual(shell.canvas.done.slice(4), ["focus h1", "title Title of folder", "announce Title of folder"]);
+  assert.deepEqual(shell.timer.waits, [SETTLE_MILLISECONDS, FRAME_MILLISECONDS]);
+  shell.timer.pass();
+  assert.deepEqual(shell.canvas.done.slice(7), ["frame of Title of folder", "tree folder"]);
 });
 
 // Rules 239 and 240: an anchor the page has gets the focus; one it lacks leaves it at the h1.
@@ -75,12 +79,12 @@ test("a page reached at an anchor focuses the anchor's element, expanded, or its
   await settled();
   shell.timer.pass();
   assert.deepEqual(shell.revealed, ["store-credit"]);
-  assert.equal(shell.canvas.done.at(-1), "focus store-credit");
+  assert.equal(shell.canvas.done.at(-3), "focus store-credit");
 
   shell.address.go("#billing/archive/old#nowhere");
   await settled();
   shell.timer.pass();
-  assert.equal(shell.canvas.done.at(-1), "focus h1");
+  assert.equal(shell.canvas.done.at(-3), "focus h1");
 });
 
 // Rule 240: a link to another anchor of the page shown draws nothing again, and moves the focus at once.
@@ -125,6 +129,63 @@ test("a page whose data cannot be fetched draws the paragraph that says so", asy
   assert.equal(shell.failures, 1);
 });
 
+// Rule 240: a reader in the main, which drawing replaces, keeps what it held until the focus has left it.
+test("a page reached from the main keeps what the main held, released after the focus has moved on", async () => {
+  const shell = await open("");
+  shell.canvas.done.length = 0;
+  shell.canvas.focusInMain = true;
+  shell.address.go("#billing/");
+  await settled();
+  assert.deepEqual(shell.canvas.done, ["hold focus", "busy true", "draw folder", "language en", "busy false"]);
+  shell.timer.pass();
+  shell.timer.pass();
+  assert.deepEqual(shell.canvas.done.slice(5), ["focus h1", "title Title of folder", "announce Title of folder", "frame of Title of folder", "tree folder"]);
+  assert.deepEqual(shell.timer.waits, [SETTLE_MILLISECONDS, FRAME_MILLISECONDS, SETTLE_MILLISECONDS]);
+  shell.timer.pass();
+  assert.equal(shell.canvas.done.at(-1), "release focus");
+});
+
+// Rules 240 and 243: reached from another page, one that cannot be loaded leaves the focus in the main, which then holds only the paragraph.
+test("a page reached from another that cannot be loaded moves the focus to the main", async () => {
+  const shell = await open("", [], (page) => page.kind === "feature");
+  shell.canvas.done.length = 0;
+  shell.address.go("#billing/refunds");
+  await settled();
+  assert.deepEqual(shell.canvas.done, ["busy true", "failure This page could not be loaded.", "busy false", "focus main"]);
+});
+
+// Rules 240 and 243: a reader in the main who reaches a page that cannot be loaded moves to the main, and what it held is removed.
+test("a page reached from the main that cannot be loaded moves the focus to the main and removes what the main held", async () => {
+  const shell = await open("", [], (page) => page.kind === "feature");
+  shell.canvas.done.length = 0;
+  shell.canvas.focusInMain = true;
+  shell.address.go("#billing/refunds");
+  await settled();
+  assert.deepEqual(shell.canvas.done, ["hold focus", "busy true", "failure This page could not be loaded.", "busy false", "focus main", "release focus"]);
+});
+
+// Rule 240: an anchor of the page just drawn, followed before the focus has moved to it, first finishes what the page waited for, what the main held released only after the wait.
+test("an anchor of the page shown, followed while it waits, finishes the page, then focuses the anchor", async () => {
+  const shell = await open("", ["background"]);
+  shell.canvas.focusInMain = true;
+  shell.address.go("#billing/refunds");
+  await settled();
+  shell.canvas.done.length = 0;
+  shell.address.go("#billing/refunds#background");
+  await settled();
+  assert.deepEqual(shell.canvas.done, [
+    "focus h1",
+    "title Title of feature",
+    "announce Title of feature",
+    "frame of Title of feature",
+    "tree feature",
+    "focus background",
+  ]);
+  assert.equal(shell.timer.waits.at(-1), SETTLE_MILLISECONDS);
+  shell.timer.pass();
+  assert.equal(shell.canvas.done.at(-1), "release focus");
+});
+
 // Rule 240: of two pages asked for in turn, only the last is drawn, even when the first one's data comes last.
 test("a page left before its data came is not drawn", async () => {
   let release: () => void = () => {};
@@ -147,6 +208,7 @@ test("a page left before its data came is not drawn", async () => {
       };
     },
     behave: () => () => {},
+    afterFocus: () => {},
     failure: "",
     onFailure: () => {},
   });

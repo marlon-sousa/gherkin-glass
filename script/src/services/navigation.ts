@@ -1,4 +1,4 @@
-// Service: the page an address names, drawn in the shell, the focus kept in the `main` while it is drawn and moved, with the title said, once a page reached from another is drawn.
+// Service: the page an address names, drawn in the shell, the focus left where it was while a page reached from another is drawn, then moved to the page, with the title said, before the breadcrumb and the tree are drawn again; and moved to the page of a shell just opened, saying nothing.
 
 import { type PageName, type Target, readTarget, targetAddress } from "../policies/address.ts";
 import type { PageFrame } from "../policies/page_frame.ts";
@@ -7,6 +7,9 @@ import type { Timer } from "../ports/timer.ts";
 
 /** The wait between a page reached from another being drawn and the focus moving: a screen reader can lose its place when the focus moves as soon as the page is drawn. */
 export const SETTLE_MILLISECONDS = 150;
+
+/** About one frame of the screen: long enough for NVDA 2026.3.1 in Chrome 158 to move its own cursor where the focus went. */
+export const FRAME_MILLISECONDS = 20;
 
 /** Fetches what the page `page` names needs, and resolves with what draws it in the canvas's `main` and returns its frame; rejects when the site's data it needs cannot be fetched or read. */
 export type PageDrawing = (page: PageName) => Promise<() => PageFrame>;
@@ -20,6 +23,8 @@ export interface NavigationParts {
   readonly timer: Timer;
   readonly draw: PageDrawing;
   readonly behave: PageBehaviour;
+  /** Marks the page drawn in what the shell shows beside it, the folder tree, once the focus has moved: the reader may have followed one of its links. */
+  readonly afterFocus: (page: PageName) => void;
   /** The words of the paragraph drawn when a page cannot be loaded. */
   readonly failure: string;
   /** Called when a page cannot be loaded, to disable what cannot act without the site's data. */
@@ -32,6 +37,26 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
   let reveal: (id: string) => void = () => {};
   let drawing = 0;
   let hash = address.hash();
+  /** What waits on the timer for the page drawn last, until its breadcrumb and tree are drawn. */
+  let pending: (() => void) | null = null;
+
+  const later = (milliseconds: number, handler: () => void): void => {
+    pending = handler;
+    timer.after(milliseconds, () => {
+      pending = null;
+      handler();
+    });
+  };
+
+  /** Runs at once what waits for the page drawn last, up to drawing its breadcrumb and tree, leaving the release of the focus on its timer. */
+  const finish = (): void => {
+    while (pending !== null) {
+      const handler = pending;
+      pending = null;
+      timer.cancel();
+      handler();
+    }
+  };
 
   /** Moves the focus to `id`, or to the page's `h1` when the page has no such element and the reader came from another page. */
   const focus = (id: string | null, toHeading: boolean): void => {
@@ -49,10 +74,10 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
   const draw = async (page: PageName, anchor: string | null, reached: boolean): Promise<void> => {
     drawing += 1;
     const mine = drawing;
+    pending = null;
     timer.cancel();
-    // A shell just opened moves the focus only to the anchor's element, once drawn.
-    if (reached) {
-      canvas.focusMain();
+    if (reached && canvas.readerInMain()) {
+      canvas.holdFocus();
     }
     canvas.setBusy(true);
     let drawn: () => PageFrame;
@@ -63,6 +88,10 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
         shown = null;
         canvas.drawFailure(parts.failure);
         canvas.setBusy(false);
+        if (reached) {
+          canvas.focusMain();
+        }
+        canvas.releaseFocus();
         parts.onFailure();
       }
       return;
@@ -72,19 +101,32 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
     }
     const frame = drawn();
     shown = targetAddress(page);
-    canvas.setFrame(frame);
+    canvas.setLanguage(frame.lang);
     reveal = parts.behave(page);
     canvas.setBusy(false);
-    if (!reached) {
-      canvas.setTitle(frame.title);
-      focus(anchor, false);
-      return;
-    }
-    timer.after(SETTLE_MILLISECONDS, () => {
-      canvas.setTitle(frame.title);
-      canvas.announce(frame.title);
+    const surround = (): void => {
+      canvas.setFrame(frame);
+      parts.afterFocus(page);
+      if (reached) {
+        timer.after(SETTLE_MILLISECONDS, () => canvas.releaseFocus());
+      }
+    };
+    const settle = (): void => {
       focus(anchor, true);
-    });
+      canvas.setTitle(frame.title);
+      if (reached) {
+        canvas.announce(frame.title);
+        later(FRAME_MILLISECONDS, surround);
+      } else {
+        surround();
+      }
+    };
+    // A shell just opened says nothing, since a screen reader reads the page as it opens, and starts the reader at its content.
+    if (!reached) {
+      settle();
+    } else {
+      later(SETTLE_MILLISECONDS, settle);
+    }
   };
 
   const show = async (target: Target, reached: boolean): Promise<void> => {
@@ -97,7 +139,7 @@ export async function startNavigation(parts: NavigationParts): Promise<void> {
       return;
     }
     if (shown === targetAddress(target.page)) {
-      timer.cancel();
+      finish();
       focus(target.anchor, true);
       return;
     }

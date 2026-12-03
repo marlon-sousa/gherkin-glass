@@ -32,6 +32,8 @@ export function drawnShell(path: string, address: string): Window {
   window.document.write(SHELL);
   const drawn = new Window({ url: address });
   drawn.document.write(readFileSync(new URL(`../expected/${path}`, import.meta.url), "utf8"));
+  // ghg 1 wrote the page of search results with the search box under its `h1`, which the script leaves in the shell, as rule 217 says.
+  drawn.document.querySelector("main form.ghg-search")?.remove();
   window.document.querySelector("main")!.outerHTML = drawn.document.querySelector("main")!.outerHTML;
   return window;
 }

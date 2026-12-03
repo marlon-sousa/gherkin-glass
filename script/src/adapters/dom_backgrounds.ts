@@ -1,19 +1,16 @@
-// Adapter: the backgrounds port over the page's checkbox, as feature_page.html in src/policies/rendering writes it.
+// Adapter: the backgrounds port over the page's checkbox, as dom_feature_page.tsx draws it.
 
 import type { Backgrounds } from "../ports/backgrounds.ts";
 
 export class DomBackgrounds implements Backgrounds {
-  private readonly checkbox: HTMLInputElement;
-  private readonly document: Document;
+  private constructor(
+    private readonly document: Document,
+    private readonly checkbox: HTMLInputElement,
+  ) {}
 
-  private constructor(document: Document, checkbox: HTMLInputElement) {
-    this.document = document;
-    this.checkbox = checkbox;
-  }
-
-  /** Null on a page without the checkbox, where no scenario starts with a background's steps. */
-  static of(document: Document): DomBackgrounds | null {
-    const checkbox = document.querySelector<HTMLInputElement>("input.ghg-inline-backgrounds");
+  /** Null on a page without the checkbox, where no scenario starts with a background's steps, but for the elements `left` says the page left. */
+  static of(document: Document, left: (element: Element) => boolean = () => false): DomBackgrounds | null {
+    const checkbox = [...document.querySelectorAll<HTMLInputElement>("input.ghg-inline-backgrounds")].find((element) => !left(element));
     return checkbox ? new DomBackgrounds(document, checkbox) : null;
   }
 
